@@ -1,7 +1,7 @@
 """
 Generates the CraftLab ComfyUI workflows (UI format, version 0.4).
 
-    python tools/build_workflows.py        # writes ../workflows/*.json
+    python tools/build_workflows.py        # writes ../example_workflows/*.json
 
 Core-node layouts mirror Comfy-Org's official MiniMax H3-Image templates
 (image_minimax_h3_image_t2i.json / _edit.json). CraftLab node specs are read
@@ -18,7 +18,7 @@ from collections import defaultdict, deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(HERE)
-OUT = os.path.join(PKG, "workflows")
+OUT = os.path.join(PKG, "example_workflows")
 
 # import the node pack as a package without ComfyUI
 spec = importlib.util.spec_from_file_location("craftlab", os.path.join(PKG, "__init__.py"),

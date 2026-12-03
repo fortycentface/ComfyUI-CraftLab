@@ -16,7 +16,7 @@ After the one-time model downloads, nothing runs in the cloud.
 | Layer separation | **⑦ Colour Layers** | k-means in CIELAB with speck cleanup. Produces one SVG group per colour (for layered cuts and UV print). |
 | Relief / 3D / crystal | **⑧ Depth Map + Relief Prep + Save STL** | Depth Anything V2 → percentile normalise, gamma, stepped levels, detail mix → height-map PNG and a watertight STL. |
 
-## Workflows (`workflows/`)
+## Workflows (`example_workflows/`; also listed in ComfyUI under Templates → ComfyUI-CraftLab)
 
 - **craftlab_text_to_craft.json**: idea → everything.
 - **craftlab_photo_to_craft.json**: your photo → H3-Image edit (e.g. pet photo → line art) → everything.

@@ -1,7 +1,7 @@
 {
- "id": "3451c759-a56c-44e9-9d72-ef67e38170da",
+ "id": "534649d3-5b4c-47d8-9dd4-6866c362a662",
  "revision": 0,
- "last_node_id": 40,
+ "last_node_id": 38,
  "last_link_id": 49,
  "nodes": [
   {
@@ -13,7 +13,7 @@
    ],
    "size": [
     460,
-    400
+    560
    ],
    "flags": {},
    "order": 0,
@@ -24,91 +24,11 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "# CraftLab - photo to craft\n\nLoad a photo, choose a process (e.g. `engrave_lineart` turns a pet photo into clean line art).\nThe photo is wired into **Picture 1** of MiniMax H3-Image; output size follows the photo\n(resized to 4 MP by *Resize to Megapixels*). The agent writes the edit instruction; with\n`use_agent` off the rule-based instruction is used. Downstream groups are the same as text-to-craft.\n"
+    "# CraftLab - text to craft (local Atomm-style pipeline)\n\n**Type an idea in ① (Agent Brief), pick a process + material, Queue.**\n\n1. **Agent**: a local Qwen 3.5 9B rewrites your idea into a manufacturing-aware brief\n   (white background, line weight, connectivity, contrast...) and picks an aspect ratio.\n   Turn `use_agent` off in *Agent → Prompt & Size* to use the built-in rules instead (no LLM, less VRAM).\n2. **Generate**: MiniMax H3-Image, 6 steps / cfg 1 (distilled; no negative prompt). 4 MP default, up to ~16 MP.\n3. **Isolate** subject with BiRefNet (or flood-fill: no AI).\n4-8. Engrave dither, cut SVG (mm + kerf), sticker cut line, colour layers SVG, relief height-map + STL.\n\nEverything you don't need: select the group and press **Ctrl+B** (bypass).\nOutput files land in `ComfyUI/output/craftlab/`.\n"
    ]
   },
   {
    "id": 2,
-   "type": "LoadImage",
-   "pos": [
-    -620,
-    460
-   ],
-   "size": [
-    460,
-    480
-   ],
-   "flags": {},
-   "order": 1,
-   "mode": 0,
-   "inputs": [],
-   "outputs": [
-    {
-     "localized_name": "IMAGE",
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      1
-     ]
-    },
-    {
-     "localized_name": "MASK",
-     "name": "MASK",
-     "type": "MASK",
-     "links": null
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "LoadImage"
-   },
-   "widgets_values": [
-    "your_photo.png",
-    "image"
-   ]
-  },
-  {
-   "id": 3,
-   "type": "CraftLabResize",
-   "pos": [
-    -620,
-    1000
-   ],
-   "size": [
-    460,
-    110
-   ],
-   "flags": {},
-   "order": 7,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "image",
-     "name": "image",
-     "type": "IMAGE",
-     "link": 1
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "IMAGE",
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      11
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CraftLabResize"
-   },
-   "widgets_values": [
-    4.0,
-    32
-   ],
-   "title": "CraftLab Resize to Megapixels"
-  },
-  {
-   "id": 4,
    "type": "CraftLabAgentPrompt",
    "pos": [
     0,
@@ -119,7 +39,7 @@
     300
    ],
    "flags": {},
-   "order": 2,
+   "order": 1,
    "mode": 0,
    "inputs": [],
    "outputs": [
@@ -128,7 +48,7 @@
      "name": "system_prompt",
      "type": "STRING",
      "links": [
-      3
+      2
      ]
     },
     {
@@ -136,7 +56,7 @@
      "name": "task_prompt",
      "type": "STRING",
      "links": [
-      4
+      3
      ]
     },
     {
@@ -144,7 +64,7 @@
      "name": "brief",
      "type": "STRING",
      "links": [
-      5
+      4
      ]
     }
    ],
@@ -152,15 +72,15 @@
     "Node name for S&R": "CraftLabAgentPrompt"
    },
    "widgets_values": [
-    "keep the expression, simplify the fur into bold flowing lines",
+    "a fox curled up asleep under a crescent moon, folk-art style",
     "engrave_lineart",
     "basswood",
-    "edit"
+    "generate"
    ],
    "title": "CraftLab ① Agent Brief"
   },
   {
-   "id": 5,
+   "id": 3,
    "type": "CLIPLoader",
    "pos": [
     0,
@@ -171,7 +91,7 @@
     130
    ],
    "flags": {},
-   "order": 3,
+   "order": 2,
    "mode": 0,
    "inputs": [],
    "outputs": [
@@ -180,7 +100,7 @@
      "name": "CLIP",
      "type": "CLIP",
      "links": [
-      2
+      1
      ]
     }
    ],
@@ -195,7 +115,7 @@
    "title": "Load local LLM (craft agent)"
   },
   {
-   "id": 6,
+   "id": 4,
    "type": "TextGenerateV2",
    "pos": [
     430,
@@ -206,14 +126,14 @@
     470
    ],
    "flags": {},
-   "order": 8,
+   "order": 6,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "clip",
      "name": "clip",
      "type": "CLIP",
-     "link": 2
+     "link": 1
     },
     {
      "localized_name": "image1",
@@ -240,7 +160,7 @@
      "localized_name": "system_prompt",
      "name": "system_prompt",
      "type": "STRING",
-     "link": 3,
+     "link": 2,
      "shape": 7
     },
     {
@@ -250,7 +170,7 @@
      "widget": {
       "name": "prompt"
      },
-     "link": 4
+     "link": 3
     }
    ],
    "outputs": [
@@ -259,7 +179,7 @@
      "name": "generated_text",
      "type": "STRING",
      "links": [
-      6
+      5
      ]
     },
     {
@@ -290,7 +210,7 @@
    "title": "Craft agent (local Qwen)"
   },
   {
-   "id": 7,
+   "id": 5,
    "type": "CraftLabAgentParse",
    "pos": [
     860,
@@ -301,20 +221,20 @@
     200
    ],
    "flags": {},
-   "order": 9,
+   "order": 7,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "brief",
      "name": "brief",
      "type": "STRING",
-     "link": 5
+     "link": 4
     },
     {
      "localized_name": "agent_output",
      "name": "agent_output",
      "type": "STRING",
-     "link": 6,
+     "link": 5,
      "shape": 7
     }
    ],
@@ -324,28 +244,32 @@
      "name": "prompt",
      "type": "STRING",
      "links": [
-      7,
-      12
+      6,
+      10
      ]
     },
     {
      "localized_name": "width",
      "name": "width",
      "type": "INT",
-     "links": null
+     "links": [
+      11
+     ]
     },
     {
      "localized_name": "height",
      "name": "height",
      "type": "INT",
-     "links": null
+     "links": [
+      12
+     ]
     },
     {
      "localized_name": "tips",
      "name": "tips",
      "type": "STRING",
      "links": [
-      8
+      7
      ]
     }
    ],
@@ -360,7 +284,7 @@
    "title": "CraftLab ① Agent → Prompt & Size"
   },
   {
-   "id": 8,
+   "id": 6,
    "type": "PreviewAny",
    "pos": [
     860,
@@ -371,7 +295,36 @@
     220
    ],
    "flags": {},
-   "order": 10,
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 6
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Final prompt"
+  },
+  {
+   "id": 7,
+   "type": "PreviewAny",
+   "pos": [
+    860,
+    530
+   ],
+   "size": [
+    360,
+    120
+   ],
+   "flags": {},
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
@@ -386,39 +339,10 @@
     "Node name for S&R": "PreviewAny"
    },
    "widgets_values": [],
-   "title": "Final prompt"
-  },
-  {
-   "id": 9,
-   "type": "PreviewAny",
-   "pos": [
-    860,
-    530
-   ],
-   "size": [
-    360,
-    120
-   ],
-   "flags": {},
-   "order": 11,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "source",
-     "name": "source",
-     "type": "*",
-     "link": 8
-    }
-   ],
-   "outputs": [],
-   "properties": {
-    "Node name for S&R": "PreviewAny"
-   },
-   "widgets_values": [],
    "title": "Agent production tips"
   },
   {
-   "id": 10,
+   "id": 8,
    "type": "UNETLoader",
    "pos": [
     0,
@@ -429,7 +353,7 @@
     110
    ],
    "flags": {},
-   "order": 4,
+   "order": 3,
    "mode": 0,
    "inputs": [],
    "outputs": [
@@ -451,7 +375,7 @@
    ]
   },
   {
-   "id": 11,
+   "id": 9,
    "type": "CLIPLoader",
    "pos": [
     0,
@@ -462,7 +386,7 @@
     130
    ],
    "flags": {},
-   "order": 5,
+   "order": 4,
    "mode": 0,
    "inputs": [],
    "outputs": [
@@ -471,7 +395,7 @@
      "name": "CLIP",
      "type": "CLIP",
      "links": [
-      9
+      8
      ]
     }
    ],
@@ -486,7 +410,7 @@
    "title": "Load H3 text encoder (Qwen3-VL)"
   },
   {
-   "id": 12,
+   "id": 10,
    "type": "VAELoader",
    "pos": [
     0,
@@ -497,7 +421,7 @@
     80
    ],
    "flags": {},
-   "order": 6,
+   "order": 5,
    "mode": 0,
    "inputs": [],
    "outputs": [
@@ -506,7 +430,7 @@
      "name": "VAE",
      "type": "VAE",
      "links": [
-      10,
+      9,
       19
      ]
     }
@@ -519,7 +443,7 @@
    ]
   },
   {
-   "id": 13,
+   "id": 11,
    "type": "MiniMaxH3ImageConditioning",
    "pos": [
     410,
@@ -530,27 +454,27 @@
     230
    ],
    "flags": {},
-   "order": 12,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "clip",
      "name": "clip",
      "type": "CLIP",
-     "link": 9
+     "link": 8
     },
     {
      "localized_name": "vae",
      "name": "vae",
      "type": "VAE",
-     "link": 10,
+     "link": 9,
      "shape": 7
     },
     {
      "localized_name": "image_1",
      "name": "images.image_1",
      "type": "IMAGE",
-     "link": 11,
+     "link": null,
      "shape": 7
     },
     {
@@ -559,6 +483,24 @@
      "type": "STRING",
      "widget": {
       "name": "prompt"
+     },
+     "link": 10
+    },
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": 11
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
      },
      "link": 12
     }
@@ -587,13 +529,13 @@
    },
    "widgets_values": [
     "",
-    0,
-    0
+    2048,
+    2048
    ],
    "title": "MiniMax H3-Image Conditioning"
   },
   {
-   "id": 14,
+   "id": 12,
    "type": "ConditioningZeroOut",
    "pos": [
     410,
@@ -604,7 +546,7 @@
     60
    ],
    "flags": {},
-   "order": 13,
+   "order": 11,
    "mode": 0,
    "inputs": [
     {
@@ -630,7 +572,7 @@
    "widgets_values": []
   },
   {
-   "id": 15,
+   "id": 13,
    "type": "KSampler",
    "pos": [
     820,
@@ -641,7 +583,7 @@
     320
    ],
    "flags": {},
-   "order": 14,
+   "order": 12,
    "mode": 0,
    "inputs": [
     {
@@ -693,7 +635,7 @@
    ]
   },
   {
-   "id": 16,
+   "id": 14,
    "type": "VAEDecode",
    "pos": [
     820,
@@ -704,7 +646,7 @@
     60
    ],
    "flags": {},
-   "order": 15,
+   "order": 13,
    "mode": 0,
    "inputs": [
     {
@@ -739,7 +681,7 @@
    "widgets_values": []
   },
   {
-   "id": 17,
+   "id": 15,
    "type": "SaveImage",
    "pos": [
     1210,
@@ -750,7 +692,7 @@
     460
    ],
    "flags": {},
-   "order": 16,
+   "order": 14,
    "mode": 0,
    "inputs": [
     {
@@ -769,7 +711,7 @@
    ]
   },
   {
-   "id": 18,
+   "id": 16,
    "type": "CraftLabRemoveBackground",
    "pos": [
     0,
@@ -780,7 +722,7 @@
     260
    ],
    "flags": {},
-   "order": 17,
+   "order": 15,
    "mode": 0,
    "inputs": [
     {
@@ -831,7 +773,7 @@
    "title": "CraftLab ③ Remove Background"
   },
   {
-   "id": 19,
+   "id": 17,
    "type": "MaskToImage",
    "pos": [
     0,
@@ -842,7 +784,7 @@
     60
    ],
    "flags": {},
-   "order": 19,
+   "order": 17,
    "mode": 0,
    "inputs": [
     {
@@ -868,7 +810,7 @@
    "widgets_values": []
   },
   {
-   "id": 20,
+   "id": 18,
    "type": "PreviewImage",
    "pos": [
     0,
@@ -879,7 +821,7 @@
     300
    ],
    "flags": {},
-   "order": 25,
+   "order": 23,
    "mode": 0,
    "inputs": [
     {
@@ -897,7 +839,7 @@
    "title": "Subject mask"
   },
   {
-   "id": 21,
+   "id": 19,
    "type": "CraftLabLaserPrep",
    "pos": [
     540,
@@ -908,7 +850,7 @@
     330
    ],
    "flags": {},
-   "order": 20,
+   "order": 18,
    "mode": 0,
    "inputs": [
     {
@@ -953,7 +895,7 @@
    "title": "CraftLab ④ Laser Prep (dither/threshold)"
   },
   {
-   "id": 22,
+   "id": 20,
    "type": "SaveImage",
    "pos": [
     940,
@@ -964,7 +906,7 @@
     400
    ],
    "flags": {},
-   "order": 26,
+   "order": 24,
    "mode": 0,
    "inputs": [
     {
@@ -983,7 +925,7 @@
    ]
   },
   {
-   "id": 23,
+   "id": 21,
    "type": "CraftLabMaterialPreview",
    "pos": [
     540,
@@ -994,7 +936,7 @@
     90
    ],
    "flags": {},
-   "order": 27,
+   "order": 25,
    "mode": 0,
    "inputs": [
     {
@@ -1023,7 +965,7 @@
    "title": "CraftLab ④ Material Preview"
   },
   {
-   "id": 24,
+   "id": 22,
    "type": "PreviewImage",
    "pos": [
     940,
@@ -1034,7 +976,7 @@
     340
    ],
    "flags": {},
-   "order": 38,
+   "order": 36,
    "mode": 0,
    "inputs": [
     {
@@ -1052,7 +994,7 @@
    "title": "Production preview"
   },
   {
-   "id": 25,
+   "id": 23,
    "type": "CraftLabVectorize",
    "pos": [
     1420,
@@ -1063,7 +1005,7 @@
     330
    ],
    "flags": {},
-   "order": 21,
+   "order": 19,
    "mode": 0,
    "inputs": [
     {
@@ -1114,7 +1056,7 @@
    "title": "CraftLab ⑤ Vectorize (cut/score)"
   },
   {
-   "id": 26,
+   "id": 24,
    "type": "CraftLabSaveSVG",
    "pos": [
     1420,
@@ -1125,7 +1067,7 @@
     90
    ],
    "flags": {},
-   "order": 28,
+   "order": 26,
    "mode": 0,
    "inputs": [
     {
@@ -1145,7 +1087,7 @@
    "title": "CraftLab Save SVG"
   },
   {
-   "id": 27,
+   "id": 25,
    "type": "PreviewImage",
    "pos": [
     1820,
@@ -1156,7 +1098,7 @@
     360
    ],
    "flags": {},
-   "order": 29,
+   "order": 27,
    "mode": 0,
    "inputs": [
     {
@@ -1174,7 +1116,7 @@
    "title": "Traced shapes"
   },
   {
-   "id": 28,
+   "id": 26,
    "type": "CraftLabCutOutline",
    "pos": [
     0,
@@ -1185,7 +1127,7 @@
     230
    ],
    "flags": {},
-   "order": 22,
+   "order": 20,
    "mode": 0,
    "inputs": [
     {
@@ -1245,7 +1187,7 @@
    "title": "CraftLab ⑥ Print-then-Cut Outline"
   },
   {
-   "id": 29,
+   "id": 27,
    "type": "SaveImage",
    "pos": [
     400,
@@ -1256,7 +1198,7 @@
     360
    ],
    "flags": {},
-   "order": 30,
+   "order": 28,
    "mode": 0,
    "inputs": [
     {
@@ -1276,7 +1218,7 @@
    "title": "Print file"
   },
   {
-   "id": 30,
+   "id": 28,
    "type": "CraftLabSaveSVG",
    "pos": [
     0,
@@ -1287,7 +1229,7 @@
     90
    ],
    "flags": {},
-   "order": 31,
+   "order": 29,
    "mode": 0,
    "inputs": [
     {
@@ -1307,7 +1249,7 @@
    "title": "CraftLab Save SVG"
   },
   {
-   "id": 31,
+   "id": 29,
    "type": "PreviewImage",
    "pos": [
     400,
@@ -1318,7 +1260,7 @@
     340
    ],
    "flags": {},
-   "order": 32,
+   "order": 30,
    "mode": 0,
    "inputs": [
     {
@@ -1336,7 +1278,7 @@
    "title": "Cut line preview"
   },
   {
-   "id": 32,
+   "id": 30,
    "type": "CraftLabColorLayers",
    "pos": [
     880,
@@ -1347,7 +1289,7 @@
     230
    ],
    "flags": {},
-   "order": 23,
+   "order": 21,
    "mode": 0,
    "inputs": [
     {
@@ -1408,7 +1350,7 @@
    "title": "CraftLab ⑦ Colour Layers"
   },
   {
-   "id": 33,
+   "id": 31,
    "type": "CraftLabVectorizeLayers",
    "pos": [
     880,
@@ -1419,7 +1361,7 @@
     110
    ],
    "flags": {},
-   "order": 33,
+   "order": 31,
    "mode": 0,
    "inputs": [
     {
@@ -1449,7 +1391,7 @@
    "title": "CraftLab ⑦ Vectorize Colour Layers"
   },
   {
-   "id": 34,
+   "id": 32,
    "type": "CraftLabSaveSVG",
    "pos": [
     880,
@@ -1460,7 +1402,7 @@
     90
    ],
    "flags": {},
-   "order": 39,
+   "order": 37,
    "mode": 0,
    "inputs": [
     {
@@ -1480,7 +1422,7 @@
    "title": "CraftLab Save SVG"
   },
   {
-   "id": 35,
+   "id": 33,
    "type": "PreviewImage",
    "pos": [
     1280,
@@ -1491,7 +1433,7 @@
     360
    ],
    "flags": {},
-   "order": 34,
+   "order": 32,
    "mode": 0,
    "inputs": [
     {
@@ -1509,7 +1451,7 @@
    "title": "Posterized layers"
   },
   {
-   "id": 36,
+   "id": 34,
    "type": "PreviewAny",
    "pos": [
     1280,
@@ -1520,7 +1462,7 @@
     100
    ],
    "flags": {},
-   "order": 35,
+   "order": 33,
    "mode": 0,
    "inputs": [
     {
@@ -1538,7 +1480,7 @@
    "title": "Palette"
   },
   {
-   "id": 37,
+   "id": 35,
    "type": "CraftLabDepthMap",
    "pos": [
     1760,
@@ -1549,7 +1491,7 @@
     110
    ],
    "flags": {},
-   "order": 18,
+   "order": 16,
    "mode": 0,
    "inputs": [
     {
@@ -1579,7 +1521,7 @@
    "title": "CraftLab ⑧ Depth Map"
   },
   {
-   "id": 38,
+   "id": 36,
    "type": "CraftLabReliefPrep",
    "pos": [
     1760,
@@ -1590,7 +1532,7 @@
     300
    ],
    "flags": {},
-   "order": 24,
+   "order": 22,
    "mode": 0,
    "inputs": [
     {
@@ -1640,7 +1582,7 @@
    "title": "CraftLab ⑧ Relief Prep"
   },
   {
-   "id": 39,
+   "id": 37,
    "type": "SaveImage",
    "pos": [
     2160,
@@ -1651,7 +1593,7 @@
     360
    ],
    "flags": {},
-   "order": 36,
+   "order": 34,
    "mode": 0,
    "inputs": [
     {
@@ -1671,7 +1613,7 @@
    "title": "Relief height-map"
   },
   {
-   "id": 40,
+   "id": 38,
    "type": "CraftLabSaveSTL",
    "pos": [
     2160,
@@ -1682,7 +1624,7 @@
     200
    ],
    "flags": {},
-   "order": 37,
+   "order": 35,
    "mode": 0,
    "inputs": [
     {
@@ -1709,182 +1651,206 @@
  "links": [
   [
    1,
-   2,
-   0,
    3,
    0,
-   "IMAGE"
-  ],
-  [
-   2,
-   5,
-   0,
-   6,
+   4,
    0,
    "CLIP"
   ],
   [
-   3,
-   4,
+   2,
+   2,
    0,
-   6,
+   4,
    4,
    "STRING"
   ],
   [
-   4,
-   4,
+   3,
+   2,
    1,
-   6,
+   4,
    5,
    "STRING"
   ],
   [
-   5,
    4,
    2,
-   7,
+   2,
+   5,
    0,
    "STRING"
   ],
   [
-   6,
-   6,
+   5,
+   4,
    0,
-   7,
+   5,
    1,
    "STRING"
   ],
   [
-   7,
-   7,
+   6,
+   5,
    0,
-   8,
+   6,
    0,
    "STRING"
   ],
   [
-   8,
    7,
+   5,
    3,
-   9,
+   7,
    0,
    "STRING"
   ],
   [
+   8,
    9,
+   0,
    11,
    0,
-   13,
-   0,
    "CLIP"
   ],
   [
+   9,
    10,
-   12,
    0,
-   13,
+   11,
    1,
    "VAE"
   ],
   [
+   10,
+   5,
+   0,
    11,
-   3,
-   0,
-   13,
-   2,
-   "IMAGE"
-  ],
-  [
-   12,
-   7,
-   0,
-   13,
    3,
    "STRING"
   ],
   [
+   11,
+   5,
+   1,
+   11,
+   4,
+   "INT"
+  ],
+  [
+   12,
+   5,
+   2,
+   11,
+   5,
+   "INT"
+  ],
+  [
    13,
-   13,
+   11,
    0,
-   14,
+   12,
    0,
    "CONDITIONING"
   ],
   [
    14,
-   10,
+   8,
    0,
-   15,
+   13,
    0,
    "MODEL"
   ],
   [
    15,
-   13,
+   11,
    0,
-   15,
+   13,
    1,
    "CONDITIONING"
   ],
   [
    16,
-   14,
+   12,
    0,
-   15,
+   13,
    2,
    "CONDITIONING"
   ],
   [
    17,
-   13,
+   11,
    1,
-   15,
+   13,
    3,
    "LATENT"
   ],
   [
    18,
-   15,
+   13,
    0,
-   16,
+   14,
    0,
    "LATENT"
   ],
   [
    19,
-   12,
+   10,
    0,
-   16,
+   14,
    1,
    "VAE"
   ],
   [
    20,
-   16,
+   14,
    0,
-   17,
+   15,
    0,
    "IMAGE"
   ],
   [
    21,
+   14,
+   0,
    16,
+   0,
+   "IMAGE"
+  ],
+  [
+   22,
+   16,
+   1,
+   17,
+   0,
+   "MASK"
+  ],
+  [
+   23,
+   17,
    0,
    18,
    0,
    "IMAGE"
   ],
   [
-   22,
-   18,
-   1,
+   24,
+   16,
+   0,
    19,
    0,
+   "IMAGE"
+  ],
+  [
+   25,
+   16,
+   1,
+   19,
+   1,
    "MASK"
   ],
   [
-   23,
+   26,
    19,
    0,
    20,
@@ -1892,23 +1858,15 @@
    "IMAGE"
   ],
   [
-   24,
-   18,
+   27,
+   19,
    0,
    21,
    0,
    "IMAGE"
   ],
   [
-   25,
-   18,
-   1,
-   21,
-   1,
-   "MASK"
-  ],
-  [
-   26,
+   28,
    21,
    0,
    22,
@@ -1916,186 +1874,170 @@
    "IMAGE"
   ],
   [
-   27,
-   21,
-   0,
-   23,
-   0,
-   "IMAGE"
-  ],
-  [
-   28,
-   23,
-   0,
-   24,
-   0,
-   "IMAGE"
-  ],
-  [
    29,
-   18,
+   16,
    0,
-   25,
+   23,
    0,
    "IMAGE"
   ],
   [
    30,
-   18,
+   16,
    1,
-   25,
+   23,
    1,
    "MASK"
   ],
   [
    31,
-   25,
+   23,
    0,
-   26,
+   24,
    0,
    "STRING"
   ],
   [
    32,
-   25,
+   23,
    1,
-   27,
+   25,
    0,
    "IMAGE"
   ],
   [
    33,
-   18,
+   16,
    0,
-   28,
+   26,
    0,
    "IMAGE"
   ],
   [
    34,
-   18,
+   16,
    1,
-   28,
+   26,
    1,
    "MASK"
   ],
   [
    35,
-   28,
+   26,
    0,
-   29,
+   27,
    0,
    "IMAGE"
   ],
   [
    36,
-   28,
+   26,
    1,
-   30,
+   28,
    0,
    "STRING"
   ],
   [
    37,
-   28,
+   26,
    2,
-   31,
+   29,
    0,
    "IMAGE"
   ],
   [
    38,
-   18,
+   16,
    0,
-   32,
+   30,
    0,
    "IMAGE"
   ],
   [
    39,
-   18,
+   16,
    1,
-   32,
+   30,
    1,
    "MASK"
   ],
   [
    40,
-   32,
+   30,
    2,
-   33,
+   31,
    0,
    "CRAFTLAB_LAYERS"
   ],
   [
    41,
-   33,
+   31,
    0,
-   34,
+   32,
    0,
    "STRING"
   ],
   [
    42,
-   32,
+   30,
+   0,
+   33,
+   0,
+   "IMAGE"
+  ],
+  [
+   43,
+   30,
+   3,
+   34,
+   0,
+   "STRING"
+  ],
+  [
+   44,
+   14,
    0,
    35,
    0,
    "IMAGE"
   ],
   [
-   43,
-   32,
-   3,
-   36,
-   0,
-   "STRING"
-  ],
-  [
-   44,
-   16,
-   0,
-   37,
-   0,
-   "IMAGE"
-  ],
-  [
    45,
-   37,
+   35,
    0,
-   38,
+   36,
    0,
    "IMAGE"
   ],
   [
    46,
-   18,
+   16,
    1,
-   38,
+   36,
    1,
    "MASK"
   ],
   [
    47,
-   16,
+   14,
    0,
-   38,
+   36,
    2,
    "IMAGE"
   ],
   [
    48,
-   38,
+   36,
    0,
-   39,
+   37,
    0,
    "IMAGE"
   ],
   [
    49,
-   38,
+   36,
    0,
-   40,
+   38,
    0,
    "IMAGE"
   ]
@@ -2103,19 +2045,6 @@
  "groups": [
   {
    "id": 1,
-   "title": "Your photo",
-   "bounding": [
-    -660,
-    380,
-    540,
-    770
-   ],
-   "color": "#666",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "id": 2,
    "title": "① Describe it - local craft agent",
    "bounding": [
     -40,
@@ -2128,7 +2057,7 @@
    "flags": {}
   },
   {
-   "id": 3,
+   "id": 2,
    "title": "② Generate - MiniMax H3-Image (6 steps, cfg 1, euler/simple)",
    "bounding": [
     -40,
@@ -2141,7 +2070,7 @@
    "flags": {}
   },
   {
-   "id": 4,
+   "id": 3,
    "title": "③ Isolate subject",
    "bounding": [
     -40,
@@ -2154,7 +2083,7 @@
    "flags": {}
   },
   {
-   "id": 5,
+   "id": 4,
    "title": "④ Engrave - laser prep + material preview",
    "bounding": [
     500,
@@ -2167,7 +2096,7 @@
    "flags": {}
   },
   {
-   "id": 6,
+   "id": 5,
    "title": "⑤ Cut / score - vectorize to SVG (mm, kerf)",
    "bounding": [
     1380,
@@ -2180,7 +2109,7 @@
    "flags": {}
   },
   {
-   "id": 7,
+   "id": 6,
    "title": "⑥ Sticker / print-then-cut",
    "bounding": [
     -40,
@@ -2193,7 +2122,7 @@
    "flags": {}
   },
   {
-   "id": 8,
+   "id": 7,
    "title": "⑦ Colour layers - print / layered cut",
    "bounding": [
     840,
@@ -2206,7 +2135,7 @@
    "flags": {}
   },
   {
-   "id": 9,
+   "id": 8,
    "title": "⑧ Relief / 3D - depth -> height-map + STL",
    "bounding": [
     1720,

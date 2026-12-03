@@ -1,8 +1,8 @@
 {
- "id": "d125bf21-d37e-47f9-ba8a-6bee62ad3858",
+ "id": "07c211db-d2f1-4f92-abea-8b952da271c2",
  "revision": 0,
- "last_node_id": 38,
- "last_link_id": 49,
+ "last_node_id": 35,
+ "last_link_id": 41,
  "nodes": [
   {
    "id": 1,
@@ -13,7 +13,7 @@
    ],
    "size": [
     460,
-    560
+    760
    ],
    "flags": {},
    "order": 0,
@@ -24,7 +24,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "# CraftLab - text to craft (local Atomm-style pipeline)\n\n**Type an idea in ① (Agent Brief), pick a process + material, Queue.**\n\n1. **Agent**: a local Qwen 3.5 9B rewrites your idea into a manufacturing-aware brief\n   (white background, line weight, connectivity, contrast...) and picks an aspect ratio.\n   Turn `use_agent` off in *Agent → Prompt & Size* to use the built-in rules instead (no LLM, less VRAM).\n2. **Generate**: MiniMax H3-Image, 6 steps / cfg 1 (distilled; no negative prompt). 4 MP default, up to ~16 MP.\n3. **Isolate** subject with BiRefNet (or flood-fill: no AI).\n4-8. Engrave dither, cut SVG (mm + kerf), sticker cut line, colour layers SVG, relief height-map + STL.\n\nEverything you don't need: select the group and press **Ctrl+B** (bypass).\nOutput files land in `ComfyUI/output/craftlab/`.\n"
+    "# CraftLab - challenge coin generator\n\n**Front**: the agent + MiniMax H3-Image draw the centre emblem (no text, white background),\nBiRefNet isolates it, *Coin Design* builds the face: rim beads/rope, arc lettering, stars,\nenamel wells / patina field / 3D relief, and a shaded preview.\n**Back**: same coin with centre text (PRESENTED TO ...). Keep `diameter_mm`, rim and band equal on both.\n\nFiles (ComfyUI/output/craftlab/):\n- `*_depth.png`: true-size grayscale (DPI embedded), black = deepest. Use for 3D/relief engraving,\n  or the SVG's `engrave_stepN` layers as stacked fills (2.5D).\n- `*_info.txt`: style, depth and the enamel colour list (`*_enamel_guide` image = colour-by-number).\n- `*_JIG_diode_cut.svg`: cut on the 40 W diode from ply as thick as the coin; glue on a plain base.\n- `*_batch_engrave.png`: every coin position on one sheet, aligned to the jig's top-left corner.\n\nStyles: **enamel** (wells + 0.3 mm walls, fill with enamel paint or tinted resin, sand flush),\n**patina** (blacken the recesses, polish the high points), **relief** (needs the depth map).\n"
    ]
   },
   {
@@ -72,8 +72,8 @@
     "Node name for S&R": "CraftLabAgentPrompt"
    },
    "widgets_values": [
-    "a fox curled up asleep under a crescent moon, folk-art style",
-    "engrave_lineart",
+    "a bald eagle head in profile over a pine tree and a small Christmas star, heraldic emblem",
+    "coin_enamel",
     "basswood",
     "generate"
    ],
@@ -126,7 +126,7 @@
     470
    ],
    "flags": {},
-   "order": 6,
+   "order": 7,
    "mode": 0,
    "inputs": [
     {
@@ -221,7 +221,7 @@
     200
    ],
    "flags": {},
-   "order": 7,
+   "order": 14,
    "mode": 0,
    "inputs": [
     {
@@ -278,8 +278,8 @@
    },
    "widgets_values": [
     true,
-    4.0,
-    "agent"
+    2.0,
+    "1:1"
    ],
    "title": "CraftLab ① Agent → Prompt & Size"
   },
@@ -295,7 +295,7 @@
     220
    ],
    "flags": {},
-   "order": 8,
+   "order": 17,
    "mode": 0,
    "inputs": [
     {
@@ -324,7 +324,7 @@
     120
    ],
    "flags": {},
-   "order": 9,
+   "order": 18,
    "mode": 0,
    "inputs": [
     {
@@ -454,7 +454,7 @@
     230
    ],
    "flags": {},
-   "order": 10,
+   "order": 19,
    "mode": 0,
    "inputs": [
     {
@@ -546,7 +546,7 @@
     60
    ],
    "flags": {},
-   "order": 11,
+   "order": 20,
    "mode": 0,
    "inputs": [
     {
@@ -583,7 +583,7 @@
     320
    ],
    "flags": {},
-   "order": 12,
+   "order": 21,
    "mode": 0,
    "inputs": [
     {
@@ -646,7 +646,7 @@
     60
    ],
    "flags": {},
-   "order": 13,
+   "order": 22,
    "mode": 0,
    "inputs": [
     {
@@ -670,8 +670,7 @@
      "links": [
       20,
       21,
-      44,
-      47
+      22
      ]
     }
    ],
@@ -692,7 +691,7 @@
     460
    ],
    "flags": {},
-   "order": 14,
+   "order": 23,
    "mode": 0,
    "inputs": [
     {
@@ -714,15 +713,15 @@
    "id": 16,
    "type": "CraftLabRemoveBackground",
    "pos": [
-    0,
-    1500
+    -620,
+    1600
    ],
    "size": [
-    360,
+    420,
     260
    ],
    "flags": {},
-   "order": 15,
+   "order": 24,
    "mode": 0,
    "inputs": [
     {
@@ -738,10 +737,7 @@
      "name": "image_on_white",
      "type": "IMAGE",
      "links": [
-      24,
-      29,
-      33,
-      38
+      23
      ]
     },
     {
@@ -749,12 +745,7 @@
      "name": "mask",
      "type": "MASK",
      "links": [
-      22,
-      25,
-      30,
-      34,
-      39,
-      46
+      24
      ]
     }
    ],
@@ -774,139 +765,174 @@
   },
   {
    "id": 17,
-   "type": "MaskToImage",
+   "type": "CraftLabDepthMap",
    "pos": [
-    0,
-    1820
+    -620,
+    1920
    ],
    "size": [
-    360,
-    60
+    420,
+    110
    ],
    "flags": {},
-   "order": 17,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "mask",
-     "name": "mask",
-     "type": "MASK",
-     "link": 22
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "IMAGE",
-     "name": "IMAGE",
-     "type": "IMAGE",
-     "links": [
-      23
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "MaskToImage"
-   },
-   "widgets_values": []
-  },
-  {
-   "id": 18,
-   "type": "PreviewImage",
-   "pos": [
-    0,
-    1940
-   ],
-   "size": [
-    360,
-    300
-   ],
-   "flags": {},
-   "order": 23,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "images",
-     "name": "images",
-     "type": "IMAGE",
-     "link": 23
-    }
-   ],
-   "outputs": [],
-   "properties": {
-    "Node name for S&R": "PreviewImage"
-   },
-   "widgets_values": [],
-   "title": "Subject mask"
-  },
-  {
-   "id": 19,
-   "type": "CraftLabLaserPrep",
-   "pos": [
-    540,
-    1500
-   ],
-   "size": [
-    360,
-    330
-   ],
-   "flags": {},
-   "order": 18,
+   "order": 25,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "image",
      "name": "image",
      "type": "IMAGE",
-     "link": 24
+     "link": 22
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "links": [
+      25
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabDepthMap"
+   },
+   "widgets_values": [
+    "Depth-Anything-V2-Small (Apache-2.0)",
+    false
+   ],
+   "title": "CraftLab ⑧ Depth Map"
+  },
+  {
+   "id": 18,
+   "type": "CraftLabCoinDesign",
+   "pos": [
+    0,
+    1600
+   ],
+   "size": [
+    380,
+    1000
+   ],
+   "flags": {},
+   "order": 26,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "art",
+     "name": "art",
+     "type": "IMAGE",
+     "link": 23,
+     "shape": 7
     },
     {
-     "localized_name": "mask",
-     "name": "mask",
+     "localized_name": "art_mask",
+     "name": "art_mask",
      "type": "MASK",
+     "link": 24,
+     "shape": 7
+    },
+    {
+     "localized_name": "relief_depth",
+     "name": "relief_depth",
+     "type": "IMAGE",
      "link": 25,
      "shape": 7
     }
    ],
    "outputs": [
     {
-     "localized_name": "engrave_image",
-     "name": "engrave_image",
+     "localized_name": "preview",
+     "name": "preview",
      "type": "IMAGE",
      "links": [
-      26,
+      26
+     ]
+    },
+    {
+     "localized_name": "depth_map",
+     "name": "depth_map",
+     "type": "IMAGE",
+     "links": [
+      28
+     ]
+    },
+    {
+     "localized_name": "enamel_guide",
+     "name": "enamel_guide",
+     "type": "IMAGE",
+     "links": [
       27
+     ]
+    },
+    {
+     "localized_name": "coin",
+     "name": "coin",
+     "type": "CRAFTLAB_COIN",
+     "links": [
+      30,
+      31
+     ]
+    },
+    {
+     "localized_name": "palette",
+     "name": "palette",
+     "type": "STRING",
+     "links": [
+      29
      ]
     }
    ],
    "properties": {
-    "Node name for S&R": "CraftLabLaserPrep"
+    "Node name for S&R": "CraftLabCoinDesign"
    },
    "widgets_values": [
-    "jarvis",
-    0.0,
-    1.15,
+    "enamel",
+    44.45,
+    "THE SMITH FAMILY CREW",
+    "CHRISTMAS 2026",
+    "",
+    "Anton (condensed bold)",
+    3.2,
+    3.5,
+    0.35,
+    "raised",
+    "star",
+    2.0,
+    "beaded",
+    6.0,
+    0.6,
     1.0,
-    1.5,
+    "auto",
     0.5,
-    0.5,
-    false,
-    6
+    0.3,
+    0.35,
+    0.6,
+    0.3,
+    4,
+    true,
+    "#1d3557",
+    1.0,
+    "brass",
+    25.0,
+    0
    ],
-   "title": "CraftLab ④ Laser Prep (dither/threshold)"
+   "title": "Coin Design - front"
   },
   {
-   "id": 20,
+   "id": 19,
    "type": "SaveImage",
    "pos": [
-    940,
-    1500
+    430,
+    1600
    ],
    "size": [
-    380,
-    400
+    420,
+    460
    ],
    "flags": {},
-   "order": 24,
+   "order": 27,
    "mode": 0,
    "inputs": [
     {
@@ -921,62 +947,52 @@
     "Node name for S&R": "SaveImage"
    },
    "widgets_values": [
-    "craftlab/02_engrave"
-   ]
+    "craftlab/coin_front_preview"
+   ],
+   "title": "front preview"
   },
   {
-   "id": 21,
-   "type": "CraftLabMaterialPreview",
+   "id": 20,
+   "type": "PreviewImage",
    "pos": [
-    540,
-    1890
+    430,
+    2120
    ],
    "size": [
-    360,
-    90
+    420,
+    460
    ],
    "flags": {},
-   "order": 25,
+   "order": 28,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "engrave_image",
-     "name": "engrave_image",
+     "localized_name": "images",
+     "name": "images",
      "type": "IMAGE",
      "link": 27
     }
    ],
-   "outputs": [
-    {
-     "localized_name": "preview",
-     "name": "preview",
-     "type": "IMAGE",
-     "links": [
-      28
-     ]
-    }
-   ],
+   "outputs": [],
    "properties": {
-    "Node name for S&R": "CraftLabMaterialPreview"
+    "Node name for S&R": "PreviewImage"
    },
-   "widgets_values": [
-    "basswood"
-   ],
-   "title": "CraftLab ④ Material Preview"
+   "widgets_values": [],
+   "title": "front enamel colour-by-number"
   },
   {
-   "id": 22,
+   "id": 21,
    "type": "PreviewImage",
    "pos": [
-    940,
-    1960
+    900,
+    1600
    ],
    "size": [
     380,
-    340
+    420
    ],
    "flags": {},
-   "order": 36,
+   "order": 29,
    "mode": 0,
    "inputs": [
     {
@@ -991,35 +1007,57 @@
     "Node name for S&R": "PreviewImage"
    },
    "widgets_values": [],
-   "title": "Production preview"
+   "title": "front depth map (black = deep)"
   },
   {
-   "id": 23,
-   "type": "CraftLabVectorize",
+   "id": 22,
+   "type": "PreviewAny",
    "pos": [
-    1420,
-    1500
+    900,
+    2080
    ],
    "size": [
-    360,
-    330
+    380,
+    160
    ],
    "flags": {},
-   "order": 19,
+   "order": 30,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "image",
-     "name": "image",
-     "type": "IMAGE",
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
      "link": 29
-    },
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "front info / enamel colours"
+  },
+  {
+   "id": 23,
+   "type": "CraftLabCoinExport",
+   "pos": [
+    900,
+    2300
+   ],
+   "size": [
+    380,
+    200
+   ],
+   "flags": {},
+   "order": 31,
+   "mode": 0,
+   "inputs": [
     {
-     "localized_name": "mask",
-     "name": "mask",
-     "type": "MASK",
-     "link": 30,
-     "shape": 7
+     "localized_name": "coin",
+     "name": "coin",
+     "type": "CRAFTLAB_COIN",
+     "link": 30
     }
    ],
    "outputs": [
@@ -1027,78 +1065,95 @@
      "localized_name": "svg",
      "name": "svg",
      "type": "STRING",
-     "links": [
-      31
-     ]
-    },
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabCoinExport"
+   },
+   "widgets_values": [
+    "craftlab/coin_front",
+    true,
+    false,
+    0
+   ],
+   "title": "CraftLab Coin ◉ Export (depth PNG + SVG)"
+  },
+  {
+   "id": 24,
+   "type": "CraftLabCoinJig",
+   "pos": [
+    1330,
+    1600
+   ],
+   "size": [
+    380,
+    330
+   ],
+   "flags": {},
+   "order": 32,
+   "mode": 0,
+   "inputs": [
     {
-     "localized_name": "traced_preview",
-     "name": "traced_preview",
+     "localized_name": "coin",
+     "name": "coin",
+     "type": "CRAFTLAB_COIN",
+     "link": 31
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "jig_preview",
+     "name": "jig_preview",
      "type": "IMAGE",
      "links": [
       32
      ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CraftLabVectorize"
-   },
-   "widgets_values": [
-    "dark_pixels",
-    0.5,
-    100.0,
-    0.0,
-    "auto",
-    8,
-    1.0,
-    1.0
-   ],
-   "title": "CraftLab ⑤ Vectorize (cut/score)"
-  },
-  {
-   "id": 24,
-   "type": "CraftLabSaveSVG",
-   "pos": [
-    1420,
-    1890
-   ],
-   "size": [
-    360,
-    90
-   ],
-   "flags": {},
-   "order": 26,
-   "mode": 0,
-   "inputs": [
+    },
     {
-     "localized_name": "svg",
-     "name": "svg",
+     "localized_name": "batch_preview",
+     "name": "batch_preview",
+     "type": "IMAGE",
+     "links": [
+      33
+     ]
+    },
+    {
+     "localized_name": "positions",
+     "name": "positions",
      "type": "STRING",
-     "link": 31
+     "links": null
     }
    ],
-   "outputs": [],
    "properties": {
-    "Node name for S&R": "CraftLabSaveSVG"
+    "Node name for S&R": "CraftLabCoinJig"
    },
    "widgets_values": [
-    "craftlab/03_vector"
+    "craftlab/coin_front_batch",
+    200.0,
+    200.0,
+    8.0,
+    5.0,
+    0.25,
+    10.0,
+    true,
+    true
    ],
-   "title": "CraftLab Save SVG"
+   "title": "CraftLab Coin ◉ Jig + Batch Layout"
   },
   {
    "id": 25,
    "type": "PreviewImage",
    "pos": [
-    1820,
-    1500
+    1330,
+    1990
    ],
    "size": [
-    360,
-    360
+    380,
+    380
    ],
    "flags": {},
-   "order": 27,
+   "order": 33,
    "mode": 0,
    "inputs": [
     {
@@ -1113,92 +1168,197 @@
     "Node name for S&R": "PreviewImage"
    },
    "widgets_values": [],
-   "title": "Traced shapes"
+   "title": "jig"
   },
   {
    "id": 26,
-   "type": "CraftLabCutOutline",
+   "type": "PreviewImage",
    "pos": [
-    0,
-    2500
+    1760,
+    1600
    ],
    "size": [
-    360,
-    230
+    380,
+    380
    ],
    "flags": {},
-   "order": 20,
+   "order": 34,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "image",
-     "name": "image",
+     "localized_name": "images",
+     "name": "images",
      "type": "IMAGE",
      "link": 33
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "front batch engrave sheet"
+  },
+  {
+   "id": 27,
+   "type": "CraftLabCoinDesign",
+   "pos": [
+    0,
+    2760
+   ],
+   "size": [
+    380,
+    1000
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "art",
+     "name": "art",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
     },
     {
-     "localized_name": "mask",
-     "name": "mask",
+     "localized_name": "art_mask",
+     "name": "art_mask",
      "type": "MASK",
-     "link": 34
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "relief_depth",
+     "name": "relief_depth",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
     }
    ],
    "outputs": [
     {
-     "localized_name": "print_image",
-     "name": "print_image",
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      34
+     ]
+    },
+    {
+     "localized_name": "depth_map",
+     "name": "depth_map",
+     "type": "IMAGE",
+     "links": [
+      36
+     ]
+    },
+    {
+     "localized_name": "enamel_guide",
+     "name": "enamel_guide",
      "type": "IMAGE",
      "links": [
       35
      ]
     },
     {
-     "localized_name": "cutline_svg",
-     "name": "cutline_svg",
-     "type": "STRING",
+     "localized_name": "coin",
+     "name": "coin",
+     "type": "CRAFTLAB_COIN",
      "links": [
-      36
+      38,
+      39
      ]
     },
     {
-     "localized_name": "preview",
-     "name": "preview",
-     "type": "IMAGE",
+     "localized_name": "palette",
+     "name": "palette",
+     "type": "STRING",
      "links": [
       37
      ]
-    },
-    {
-     "localized_name": "outline_mask",
-     "name": "outline_mask",
-     "type": "MASK",
-     "links": null
     }
    ],
    "properties": {
-    "Node name for S&R": "CraftLabCutOutline"
+    "Node name for S&R": "CraftLabCoinDesign"
    },
    "widgets_values": [
-    75.0,
-    2.5,
+    "patina",
+    44.45,
+    "THE SMITH FAMILY CREW",
+    "EST. 2010",
+    "PRESENTED TO\nJAKE\nFOR COURAGE\n& KINDNESS",
+    "Anton (condensed bold)",
+    3.2,
+    3.5,
+    0.35,
+    "raised",
+    "star",
+    2.0,
+    "beaded",
+    6.0,
+    0.6,
     1.0,
-    "white"
+    "auto",
+    0.5,
+    0.3,
+    0.35,
+    0.6,
+    0.3,
+    4,
+    true,
+    "#1d3557",
+    1.0,
+    "brass",
+    25.0,
+    0
    ],
-   "title": "CraftLab ⑥ Print-then-Cut Outline"
+   "title": "Coin Design - back"
   },
   {
-   "id": 27,
+   "id": 28,
    "type": "SaveImage",
    "pos": [
-    400,
-    2500
+    430,
+    2760
    ],
    "size": [
-    360,
-    360
+    420,
+    460
    ],
    "flags": {},
-   "order": 28,
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 34
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/coin_back_preview"
+   ],
+   "title": "back preview"
+  },
+  {
+   "id": 29,
+   "type": "PreviewImage",
+   "pos": [
+    430,
+    3280
+   ],
+   "size": [
+    420,
+    460
+   ],
+   "flags": {},
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
@@ -1210,266 +1370,60 @@
    ],
    "outputs": [],
    "properties": {
-    "Node name for S&R": "SaveImage"
+    "Node name for S&R": "PreviewImage"
    },
-   "widgets_values": [
-    "craftlab/04_sticker_print"
-   ],
-   "title": "Print file"
+   "widgets_values": [],
+   "title": "back enamel colour-by-number"
   },
   {
-   "id": 28,
-   "type": "CraftLabSaveSVG",
+   "id": 30,
+   "type": "PreviewImage",
    "pos": [
-    0,
-    2790
+    900,
+    2760
    ],
    "size": [
-    360,
-    90
+    380,
+    420
    ],
    "flags": {},
-   "order": 29,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "svg",
-     "name": "svg",
-     "type": "STRING",
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
      "link": 36
     }
    ],
    "outputs": [],
    "properties": {
-    "Node name for S&R": "CraftLabSaveSVG"
-   },
-   "widgets_values": [
-    "craftlab/04_sticker_cutline"
-   ],
-   "title": "CraftLab Save SVG"
-  },
-  {
-   "id": 29,
-   "type": "PreviewImage",
-   "pos": [
-    400,
-    2910
-   ],
-   "size": [
-    360,
-    340
-   ],
-   "flags": {},
-   "order": 30,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "images",
-     "name": "images",
-     "type": "IMAGE",
-     "link": 37
-    }
-   ],
-   "outputs": [],
-   "properties": {
     "Node name for S&R": "PreviewImage"
    },
    "widgets_values": [],
-   "title": "Cut line preview"
-  },
-  {
-   "id": 30,
-   "type": "CraftLabColorLayers",
-   "pos": [
-    880,
-    2500
-   ],
-   "size": [
-    360,
-    230
-   ],
-   "flags": {},
-   "order": 21,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "image",
-     "name": "image",
-     "type": "IMAGE",
-     "link": 38
-    },
-    {
-     "localized_name": "mask",
-     "name": "mask",
-     "type": "MASK",
-     "link": 39,
-     "shape": 7
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "posterized",
-     "name": "posterized",
-     "type": "IMAGE",
-     "links": [
-      42
-     ]
-    },
-    {
-     "localized_name": "layer_masks",
-     "name": "layer_masks",
-     "type": "MASK",
-     "links": null
-    },
-    {
-     "localized_name": "layers",
-     "name": "layers",
-     "type": "CRAFTLAB_LAYERS",
-     "links": [
-      40
-     ]
-    },
-    {
-     "localized_name": "palette",
-     "name": "palette",
-     "type": "STRING",
-     "links": [
-      43
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CraftLabColorLayers"
-   },
-   "widgets_values": [
-    5,
-    150,
-    2,
-    0
-   ],
-   "title": "CraftLab ⑦ Colour Layers"
+   "title": "back depth map (black = deep)"
   },
   {
    "id": 31,
-   "type": "CraftLabVectorizeLayers",
-   "pos": [
-    880,
-    2790
-   ],
-   "size": [
-    360,
-    110
-   ],
-   "flags": {},
-   "order": 31,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "layers",
-     "name": "layers",
-     "type": "CRAFTLAB_LAYERS",
-     "link": 40
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "svg",
-     "name": "svg",
-     "type": "STRING",
-     "links": [
-      41
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "CraftLabVectorizeLayers"
-   },
-   "widgets_values": [
-    100.0,
-    1.0
-   ],
-   "title": "CraftLab ⑦ Vectorize Colour Layers"
-  },
-  {
-   "id": 32,
-   "type": "CraftLabSaveSVG",
-   "pos": [
-    880,
-    2960
-   ],
-   "size": [
-    360,
-    90
-   ],
-   "flags": {},
-   "order": 37,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "svg",
-     "name": "svg",
-     "type": "STRING",
-     "link": 41
-    }
-   ],
-   "outputs": [],
-   "properties": {
-    "Node name for S&R": "CraftLabSaveSVG"
-   },
-   "widgets_values": [
-    "craftlab/05_color_layers"
-   ],
-   "title": "CraftLab Save SVG"
-  },
-  {
-   "id": 33,
-   "type": "PreviewImage",
-   "pos": [
-    1280,
-    2500
-   ],
-   "size": [
-    360,
-    360
-   ],
-   "flags": {},
-   "order": 32,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "images",
-     "name": "images",
-     "type": "IMAGE",
-     "link": 42
-    }
-   ],
-   "outputs": [],
-   "properties": {
-    "Node name for S&R": "PreviewImage"
-   },
-   "widgets_values": [],
-   "title": "Posterized layers"
-  },
-  {
-   "id": 34,
    "type": "PreviewAny",
    "pos": [
-    1280,
-    2920
+    900,
+    3240
    ],
    "size": [
-    360,
-    100
+    380,
+    160
    ],
    "flags": {},
-   "order": 33,
+   "order": 11,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "source",
      "name": "source",
      "type": "*",
-     "link": 43
+     "link": 37
     }
    ],
    "outputs": [],
@@ -1477,175 +1431,168 @@
     "Node name for S&R": "PreviewAny"
    },
    "widgets_values": [],
-   "title": "Palette"
+   "title": "back info / enamel colours"
   },
   {
-   "id": 35,
-   "type": "CraftLabDepthMap",
+   "id": 32,
+   "type": "CraftLabCoinExport",
    "pos": [
-    1760,
-    2500
+    900,
+    3460
    ],
    "size": [
-    360,
-    110
+    380,
+    200
    ],
    "flags": {},
-   "order": 16,
+   "order": 12,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "image",
-     "name": "image",
-     "type": "IMAGE",
-     "link": 44
+     "localized_name": "coin",
+     "name": "coin",
+     "type": "CRAFTLAB_COIN",
+     "link": 38
     }
    ],
    "outputs": [
     {
-     "localized_name": "depth",
-     "name": "depth",
-     "type": "IMAGE",
-     "links": [
-      45
-     ]
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": null
     }
    ],
    "properties": {
-    "Node name for S&R": "CraftLabDepthMap"
+    "Node name for S&R": "CraftLabCoinExport"
    },
    "widgets_values": [
-    "Depth-Anything-V2-Small (Apache-2.0)",
-    false
+    "craftlab/coin_back",
+    true,
+    false,
+    0
    ],
-   "title": "CraftLab ⑧ Depth Map"
+   "title": "CraftLab Coin ◉ Export (depth PNG + SVG)"
   },
   {
-   "id": 36,
-   "type": "CraftLabReliefPrep",
+   "id": 33,
+   "type": "CraftLabCoinJig",
    "pos": [
-    1760,
-    2670
+    1330,
+    2760
    ],
    "size": [
-    360,
-    300
+    380,
+    330
    ],
    "flags": {},
-   "order": 22,
+   "order": 13,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "depth",
-     "name": "depth",
-     "type": "IMAGE",
-     "link": 45
-    },
-    {
-     "localized_name": "mask",
-     "name": "mask",
-     "type": "MASK",
-     "link": 46,
-     "shape": 7
-    },
-    {
-     "localized_name": "detail_image",
-     "name": "detail_image",
-     "type": "IMAGE",
-     "link": 47,
-     "shape": 7
+     "localized_name": "coin",
+     "name": "coin",
+     "type": "CRAFTLAB_COIN",
+     "link": 39
     }
    ],
    "outputs": [
     {
-     "localized_name": "heightmap",
-     "name": "heightmap",
+     "localized_name": "jig_preview",
+     "name": "jig_preview",
      "type": "IMAGE",
      "links": [
-      48,
-      49
+      40
      ]
+    },
+    {
+     "localized_name": "batch_preview",
+     "name": "batch_preview",
+     "type": "IMAGE",
+     "links": [
+      41
+     ]
+    },
+    {
+     "localized_name": "positions",
+     "name": "positions",
+     "type": "STRING",
+     "links": null
     }
    ],
    "properties": {
-    "Node name for S&R": "CraftLabReliefPrep"
+    "Node name for S&R": "CraftLabCoinJig"
    },
    "widgets_values": [
-    1.0,
-    1.5,
-    0,
-    0.0,
-    2.0,
-    98.0,
-    0.0
+    "craftlab/coin_back_batch",
+    200.0,
+    200.0,
+    8.0,
+    5.0,
+    0.25,
+    10.0,
+    false,
+    true
    ],
-   "title": "CraftLab ⑧ Relief Prep"
+   "title": "CraftLab Coin ◉ Jig + Batch Layout"
   },
   {
-   "id": 37,
-   "type": "SaveImage",
+   "id": 34,
+   "type": "PreviewImage",
    "pos": [
-    2160,
-    2500
+    1330,
+    3150
    ],
    "size": [
-    360,
-    360
+    380,
+    380
    ],
    "flags": {},
-   "order": 34,
+   "order": 15,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 48
+     "link": 40
     }
    ],
    "outputs": [],
    "properties": {
-    "Node name for S&R": "SaveImage"
+    "Node name for S&R": "PreviewImage"
    },
-   "widgets_values": [
-    "craftlab/06_relief"
-   ],
-   "title": "Relief height-map"
+   "widgets_values": [],
+   "title": "jig"
   },
   {
-   "id": 38,
-   "type": "CraftLabSaveSTL",
+   "id": 35,
+   "type": "PreviewImage",
    "pos": [
-    2160,
-    2920
+    1760,
+    2760
    ],
    "size": [
-    360,
-    200
+    380,
+    380
    ],
    "flags": {},
-   "order": 35,
+   "order": 16,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "heightmap",
-     "name": "heightmap",
+     "localized_name": "images",
+     "name": "images",
      "type": "IMAGE",
-     "link": 49
+     "link": 41
     }
    ],
    "outputs": [],
    "properties": {
-    "Node name for S&R": "CraftLabSaveSTL"
+    "Node name for S&R": "PreviewImage"
    },
-   "widgets_values": [
-    "craftlab/relief",
-    100.0,
-    4.0,
-    2.0,
-    300
-   ],
-   "title": "CraftLab Save STL"
+   "widgets_values": [],
+   "title": "back batch engrave sheet"
   }
  ],
  "links": [
@@ -1819,15 +1766,15 @@
   ],
   [
    22,
-   16,
-   1,
+   14,
+   0,
    17,
    0,
-   "MASK"
+   "IMAGE"
   ],
   [
    23,
-   17,
+   16,
    0,
    18,
    0,
@@ -1836,208 +1783,144 @@
   [
    24,
    16,
+   1,
+   18,
+   1,
+   "MASK"
+  ],
+  [
+   25,
+   17,
+   0,
+   18,
+   2,
+   "IMAGE"
+  ],
+  [
+   26,
+   18,
    0,
    19,
    0,
    "IMAGE"
   ],
   [
-   25,
-   16,
-   1,
-   19,
-   1,
-   "MASK"
-  ],
-  [
-   26,
-   19,
-   0,
+   27,
+   18,
+   2,
    20,
    0,
    "IMAGE"
   ],
   [
-   27,
-   19,
-   0,
-   21,
-   0,
-   "IMAGE"
-  ],
-  [
    28,
+   18,
+   1,
    21,
-   0,
-   22,
    0,
    "IMAGE"
   ],
   [
    29,
-   16,
-   0,
-   23,
-   0,
-   "IMAGE"
-  ],
-  [
-   30,
-   16,
-   1,
-   23,
-   1,
-   "MASK"
-  ],
-  [
-   31,
-   23,
-   0,
-   24,
+   18,
+   4,
+   22,
    0,
    "STRING"
   ],
   [
-   32,
+   30,
+   18,
+   3,
    23,
-   1,
+   0,
+   "CRAFTLAB_COIN"
+  ],
+  [
+   31,
+   18,
+   3,
+   24,
+   0,
+   "CRAFTLAB_COIN"
+  ],
+  [
+   32,
+   24,
+   0,
    25,
    0,
    "IMAGE"
   ],
   [
    33,
-   16,
-   0,
+   24,
+   1,
    26,
    0,
    "IMAGE"
   ],
   [
    34,
-   16,
-   1,
-   26,
-   1,
-   "MASK"
-  ],
-  [
-   35,
-   26,
-   0,
    27,
+   0,
+   28,
    0,
    "IMAGE"
   ],
   [
-   36,
-   26,
-   1,
-   28,
-   0,
-   "STRING"
-  ],
-  [
-   37,
-   26,
+   35,
+   27,
    2,
    29,
    0,
    "IMAGE"
   ],
   [
-   38,
-   16,
-   0,
+   36,
+   27,
+   1,
    30,
    0,
    "IMAGE"
+  ],
+  [
+   37,
+   27,
+   4,
+   31,
+   0,
+   "STRING"
+  ],
+  [
+   38,
+   27,
+   3,
+   32,
+   0,
+   "CRAFTLAB_COIN"
   ],
   [
    39,
-   16,
-   1,
-   30,
-   1,
-   "MASK"
+   27,
+   3,
+   33,
+   0,
+   "CRAFTLAB_COIN"
   ],
   [
    40,
-   30,
-   2,
-   31,
+   33,
    0,
-   "CRAFTLAB_LAYERS"
+   34,
+   0,
+   "IMAGE"
   ],
   [
    41,
-   31,
-   0,
-   32,
-   0,
-   "STRING"
-  ],
-  [
-   42,
-   30,
-   0,
    33,
-   0,
-   "IMAGE"
-  ],
-  [
-   43,
-   30,
-   3,
-   34,
-   0,
-   "STRING"
-  ],
-  [
-   44,
-   14,
-   0,
-   35,
-   0,
-   "IMAGE"
-  ],
-  [
-   45,
-   35,
-   0,
-   36,
-   0,
-   "IMAGE"
-  ],
-  [
-   46,
-   16,
    1,
-   36,
-   1,
-   "MASK"
-  ],
-  [
-   47,
-   14,
-   0,
-   36,
-   2,
-   "IMAGE"
-  ],
-  [
-   48,
-   36,
-   0,
-   37,
-   0,
-   "IMAGE"
-  ],
-  [
-   49,
-   36,
-   0,
-   38,
+   35,
    0,
    "IMAGE"
   ]
@@ -2071,12 +1954,12 @@
   },
   {
    "id": 3,
-   "title": "③ Isolate subject",
+   "title": "Isolate emblem + depth (depth only runs for style=relief)",
    "bounding": [
-    -40,
-    1420,
-    440,
-    860
+    -660,
+    1520,
+    500,
+    550
    ],
    "color": "#444",
    "font_size": 24,
@@ -2084,66 +1967,27 @@
   },
   {
    "id": 4,
-   "title": "④ Engrave - laser prep + material preview",
+   "title": "Coin front",
    "bounding": [
-    500,
-    1420,
-    860,
-    920
+    -40,
+    1520,
+    2220,
+    1120
    ],
-   "color": "#b06634",
+   "color": "#b58b00",
    "font_size": 24,
    "flags": {}
   },
   {
    "id": 5,
-   "title": "⑤ Cut / score - vectorize to SVG (mm, kerf)",
-   "bounding": [
-    1380,
-    1420,
-    840,
-    600
-   ],
-   "color": "#335",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "id": 6,
-   "title": "⑥ Sticker / print-then-cut",
+   "title": "Coin back",
    "bounding": [
     -40,
-    2420,
-    840,
-    870
+    2680,
+    2220,
+    1120
    ],
-   "color": "#a88",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "id": 7,
-   "title": "⑦ Colour layers - print / layered cut",
-   "bounding": [
-    840,
-    2420,
-    840,
-    670
-   ],
-   "color": "#2a6",
-   "font_size": 24,
-   "flags": {}
-  },
-  {
-   "id": 8,
-   "title": "⑧ Relief / 3D - depth -> height-map + STL",
-   "bounding": [
-    1720,
-    2420,
-    840,
-    740
-   ],
-   "color": "#456",
+   "color": "#7a6a3a",
    "font_size": 24,
    "flags": {}
   }
