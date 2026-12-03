@@ -70,6 +70,12 @@ pip install -r ComfyUI-CraftLab/requirements.txt   # use ComfyUI's python/venv
 sudo apt install potrace                            # recommended best tracer
 ```
 
+**Windows:** run pip with ComfyUI's own Python, for example
+`python_embeded\python.exe -m pip install -r ComfyUI\custom_nodes\ComfyUI-CraftLab\requirements.txt`
+(portable build). The ComfyUI Desktop app and Manager installs handle this for you.
+For potrace, download `potrace-1.16.win64.zip` from https://potrace.sourceforge.net/, unzip it, and copy
+`potrace.exe` into `ComfyUI-CraftLab\bin\`. No PATH changes are needed. Restart ComfyUI.
+
 You need **ComfyUI 0.45.0 or newer** for the native MiniMax H3-Image nodes and `TextGenerateV2`. Update ComfyUI first, then restart it and drag a workflow JSON onto the canvas.
 
 ### Model files (same files as Comfy-Org's official H3-Image templates)

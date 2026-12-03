@@ -428,8 +428,21 @@ def _contours_to_path(binary: np.ndarray, epsilon_px: float, smooth: bool) -> st
     return " ".join(parts)
 
 
+def potrace_path() -> str | None:
+    """Find potrace: $CRAFTLAB_POTRACE, then CraftLab/bin/ (drop potrace.exe there on Windows), then PATH."""
+    env = os.environ.get("CRAFTLAB_POTRACE")
+    if env and os.path.isfile(env):
+        return env
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name in ("potrace.exe", "potrace"):
+        p = os.path.join(here, "bin", name)
+        if os.path.isfile(p):
+            return p
+    return shutil.which("potrace")
+
+
 def potrace_available() -> bool:
-    return shutil.which("potrace") is not None
+    return potrace_path() is not None
 
 
 def trace_binary(binary: np.ndarray, width_mm: float, engine: str = "auto", turdsize: int = 4,
@@ -442,13 +455,13 @@ def trace_binary(binary: np.ndarray, width_mm: float, engine: str = "auto", turd
         eng = "potrace" if potrace_available() else ("vtracer" if vtracer is not None else "opencv")
     if eng == "potrace":
         if not potrace_available():
-            raise RuntimeError("potrace CLI not found (apt install potrace) - choose another engine")
+            raise RuntimeError("potrace not found: put potrace.exe in ComfyUI-CraftLab/bin (Windows) or install it (apt/brew install potrace), or choose another engine")
         with tempfile.TemporaryDirectory() as td:
             pbm = os.path.join(td, "in.pbm")
             out = os.path.join(td, "out.svg")
             # potrace traces BLACK pixels; PIL mode '1' stores 0 = black
             Image.fromarray(((1 - binary) * 255).astype(np.uint8)).convert("1").save(pbm)
-            cmd = ["potrace", pbm, "-s", "-o", out, "-t", str(int(turdsize)), "-a", str(alphamax),
+            cmd = [potrace_path(), pbm, "-s", "-o", out, "-t", str(int(turdsize)), "-a", str(alphamax),
                    "-O", str(opttolerance), "-C", fill, "-W", f"{width_mm}mm"]
             subprocess.run(cmd, check=True, capture_output=True)
             with open(out, "r", encoding="utf-8") as f:
