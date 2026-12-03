@@ -1,0 +1,15 @@
+# core (conventional computer vision)
+opencv-python-headless>=4.8
+scikit-image>=0.21
+pillow>=10
+numpy
+# local AI helpers (BiRefNet background removal, Depth Anything V2)
+transformers>=4.45
+timm
+kornia
+einops
+huggingface_hub
+# optional, faster / better tracing and dithering
+vtracer
+numba
+# system package (recommended best-quality vector tracing):  sudo apt install potrace

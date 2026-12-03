@@ -1,0 +1,693 @@
+"""ComfyUI node wrappers for CraftLab."""
+from __future__ import annotations
+
+import json
+import os
+
+import numpy as np
+
+from . import agent, craft_cv as cv
+
+try:
+    import folder_paths  # type: ignore
+except Exception:  # running outside ComfyUI (tests / workflow builder)
+    folder_paths = None
+
+CAT = "CraftLab"
+DITHERS = ["jarvis", "stucki", "floyd_steinberg", "atkinson", "ordered", "halftone",
+           "threshold", "otsu", "adaptive", "grayscale"]
+ASPECTS = ["agent", "1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9"]
+MATERIALS = ["any"] + list(cv.MATERIALS.keys())
+
+
+# ---------------------------------------------------------------- tensors
+def _imgs(t):
+    """IMAGE tensor (B,H,W,C) -> list of numpy H,W,3."""
+    a = t.detach().cpu().float().numpy()
+    return [x[..., :3] for x in a]
+
+
+def _masks(t, n):
+    if t is None:
+        return [None] * n
+    a = t.detach().cpu().float().numpy()
+    if a.ndim == 2:
+        a = a[None]
+    return [a[min(i, a.shape[0] - 1)] for i in range(n)]
+
+
+def _to_image(arrs):
+    import torch
+    out = []
+    for a in arrs:
+        if a.ndim == 2:
+            a = cv.gray_to_rgb(a)
+        out.append(torch.from_numpy(np.ascontiguousarray(a, dtype=np.float32)))
+    return torch.stack(out)
+
+
+def _to_mask(arrs):
+    import torch
+    return torch.stack([torch.from_numpy(np.ascontiguousarray(a, dtype=np.float32)) for a in arrs])
+
+
+def _save_path(prefix, ext, w=1, h=1):
+    if folder_paths is None:  # outside ComfyUI
+        base = os.path.join("output", prefix)
+        os.makedirs(os.path.dirname(base), exist_ok=True)
+        i = 1
+        while os.path.exists(f"{base}_{i:05}_.{ext}"):
+            i += 1
+        p = f"{base}_{i:05}_.{ext}"
+        return p, os.path.basename(p), os.path.dirname(prefix)
+    out_dir = folder_paths.get_output_directory()
+    full, fname, counter, sub, _ = folder_paths.get_save_image_path(prefix, out_dir, w, h)
+    os.makedirs(full, exist_ok=True)
+    # get_save_image_path only counts .png-style names; bump until free
+    while os.path.exists(os.path.join(full, f"{fname}_{counter:05}_.{ext}")):
+        counter += 1
+    name = f"{fname}_{counter:05}_.{ext}"
+    return os.path.join(full, name), name, sub
+
+
+# ---------------------------------------------------------------- agent
+class CraftLabAgentPrompt:
+    """Builds the craft-aware instructions for the local LLM (TextGenerateV2)."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "idea": ("STRING", {"multiline": True, "default": "a fox curled up asleep under a crescent moon"}),
+            "process": (list(agent.PROCESSES.keys()), {"default": "engrave_lineart"}),
+            "material": (MATERIALS, {"default": "basswood"}),
+            "mode": (["generate", "edit"], {"default": "generate",
+                                            "tooltip": "edit = transform the photo wired into Picture 1"}),
+        }}
+
+    RETURN_TYPES = ("STRING", "STRING", "STRING")
+    RETURN_NAMES = ("system_prompt", "task_prompt", "brief")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, idea, process, material, mode):
+        sys_p, task = agent.build_prompts(idea, process, material, mode)
+        brief = json.dumps({"idea": idea, "process": process, "material": material, "mode": mode})
+        return (sys_p, task, brief)
+
+
+class CraftLabAgentParse:
+    """Reads the LLM's JSON, or falls back to rule-based prompting. Outputs prompt + size."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "brief": ("STRING", {"forceInput": True}),
+                    "use_agent": ("BOOLEAN", {"default": True,
+                                              "tooltip": "Off = skip the LLM entirely (saves VRAM/time)"}),
+                    "megapixels": ("FLOAT", {"default": 4.0, "min": 0.5, "max": 20.0, "step": 0.5,
+                                             "tooltip": "H3-Image native ~16 MP; 4 MP is fast and plenty for laser work"}),
+                    "aspect": (ASPECTS, {"default": "agent"}),
+                },
+                "optional": {
+                    "agent_output": ("STRING", {"forceInput": True, "lazy": True}),
+                }}
+
+    RETURN_TYPES = ("STRING", "INT", "INT", "STRING")
+    RETURN_NAMES = ("prompt", "width", "height", "tips")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def check_lazy_status(self, brief, use_agent, megapixels, aspect, agent_output=None):
+        return ["agent_output"] if (use_agent and agent_output is None) else []
+
+    def run(self, brief, use_agent, megapixels, aspect, agent_output=None):
+        b = json.loads(brief)
+        res = None
+        if use_agent and agent_output:
+            res = agent.parse_agent_output(agent_output)
+            if res is None:
+                print("[CraftLab] agent output not parseable - using rule-based prompt")
+        if res is None:
+            res = agent.rule_based(b["idea"], b["process"], b["material"], b["mode"])
+        ar = res["aspect_ratio"] if aspect == "agent" else aspect
+        w, h = cv.size_for_aspect(ar, megapixels)
+        if b["mode"] == "edit":
+            w = h = 0  # H3-Image: 0 = follow Picture 1
+        tips = res.get("tips") or agent.PROCESSES[b["process"]]["tips"]
+        return (res["caption"], w, h, tips)
+
+
+# ---------------------------------------------------------------- utility
+class CraftLabResize:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE",),
+            "megapixels": ("FLOAT", {"default": 4.0, "min": 0.25, "max": 20.0, "step": 0.25}),
+            "multiple_of": ("INT", {"default": 32, "min": 1, "max": 128}),
+        }}
+
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, megapixels, multiple_of):
+        return (_to_image([cv.resize_to_megapixels(i, megapixels, multiple_of) for i in _imgs(image)]),)
+
+
+class CraftLabRemoveBackground:
+    @classmethod
+    def INPUT_TYPES(cls):
+        from .ml_models import BG_MODELS
+        return {"required": {
+            "image": ("IMAGE",),
+            "method": (list(BG_MODELS.keys()) + ["flood-fill (no AI)", "none"],
+                       {"default": "BiRefNet (MIT, best)"}),
+            "threshold": ("FLOAT", {"default": 0.5, "min": 0.01, "max": 0.99, "step": 0.01}),
+            "flood_tolerance": ("FLOAT", {"default": 0.08, "min": 0.0, "max": 0.5, "step": 0.01}),
+            "fill_holes": ("BOOLEAN", {"default": False}),
+            "min_area_px": ("INT", {"default": 200, "min": 0, "max": 100000}),
+            "feather_px": ("INT", {"default": 1, "min": 0, "max": 32}),
+            "keep_loaded": ("BOOLEAN", {"default": False}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "MASK")
+    RETURN_NAMES = ("image_on_white", "mask")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, method, threshold, flood_tolerance, fill_holes, min_area_px, feather_px, keep_loaded):
+        ims, ms = [], []
+        for im in _imgs(image):
+            if method == "none":
+                m = np.ones(im.shape[:2], np.float32)
+            elif method.startswith("flood"):
+                m = cv.floodfill_background_mask(im, flood_tolerance, 0)
+                m = cv.refine_mask(m, 0.5, fill_holes, min_area_px, feather_px)
+            else:
+                from .ml_models import remove_background
+                m = remove_background(im, method, keep_loaded)
+                m = cv.refine_mask(m, threshold, fill_holes, min_area_px, feather_px)
+            ims.append(cv.composite_on_white(im, m))
+            ms.append(m)
+        return (_to_image(ims), _to_mask(ms))
+
+
+# ---------------------------------------------------------------- engrave
+class CraftLabLaserPrep:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "image": ("IMAGE",),
+                    "mode": (DITHERS, {"default": "jarvis"}),
+                    "brightness": ("FLOAT", {"default": 0.0, "min": -1.0, "max": 1.0, "step": 0.01}),
+                    "contrast": ("FLOAT", {"default": 1.15, "min": 0.0, "max": 4.0, "step": 0.01}),
+                    "gamma": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 4.0, "step": 0.01}),
+                    "clahe": ("FLOAT", {"default": 1.5, "min": 0.0, "max": 10.0, "step": 0.1,
+                                        "tooltip": "local contrast boost; 0 = off"}),
+                    "sharpen": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 5.0, "step": 0.05}),
+                    "threshold": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01}),
+                    "invert": ("BOOLEAN", {"default": False,
+                                           "tooltip": "On for slate, black acrylic, black anodised metal"}),
+                    "dot_size": ("INT", {"default": 6, "min": 3, "max": 64, "tooltip": "halftone cell (px)"}),
+                },
+                "optional": {"mask": ("MASK",)}}
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("engrave_image",)
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, mode, brightness, contrast, gamma, clahe, sharpen, threshold, invert, dot_size, mask=None):
+        ims = _imgs(image)
+        out = [cv.laser_prep(im, mode, m, brightness, contrast, gamma, clahe, sharpen, threshold, invert, dot_size)
+               for im, m in zip(ims, _masks(mask, len(ims)))]
+        return (_to_image(out),)
+
+
+class CraftLabMaterialPreview:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"engrave_image": ("IMAGE",),
+                             "material": (list(cv.MATERIALS.keys()), {"default": "basswood"})}}
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("preview",)
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, engrave_image, material):
+        return (_to_image([cv.material_preview(i, material) for i in _imgs(engrave_image)]),)
+
+
+# ---------------------------------------------------------------- vector / cut
+class CraftLabVectorize:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "image": ("IMAGE",),
+                    "source": (["dark_pixels", "mask"], {"default": "dark_pixels",
+                               "tooltip": "trace dark ink, or the subject mask (silhouette)"}),
+                    "threshold": ("FLOAT", {"default": 0.5, "min": 0.01, "max": 0.99, "step": 0.01}),
+                    "width_mm": ("FLOAT", {"default": 100.0, "min": 1.0, "max": 2000.0, "step": 1.0}),
+                    "kerf_mm": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 2.0, "step": 0.01,
+                                          "tooltip": "laser beam width; parts are grown by half of it"}),
+                    "engine": (["auto", "potrace", "vtracer", "opencv"], {"default": "auto"}),
+                    "speckle_px": ("INT", {"default": 8, "min": 0, "max": 1000}),
+                    "smoothness": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.334, "step": 0.01,
+                                             "tooltip": "potrace alphamax (0 = sharp corners)"}),
+                    "simplify_px": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1,
+                                              "tooltip": "opencv engine only"}),
+                },
+                "optional": {"mask": ("MASK",)}}
+
+    RETURN_TYPES = ("STRING", "IMAGE")
+    RETURN_NAMES = ("svg", "traced_preview")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, source, threshold, width_mm, kerf_mm, engine, speckle_px, smoothness, simplify_px,
+            mask=None):
+        im = _imgs(image)[0]  # SVG is one document: first image of the batch
+        m = _masks(mask, 1)[0]
+        if source == "mask":
+            if m is None:
+                raise ValueError("source=mask needs the mask input connected")
+            ink = (m >= threshold).astype(np.uint8)
+        else:
+            ink = (cv.gray_of(im) < threshold).astype(np.uint8)
+            if m is not None:
+                ink &= (m >= 0.5).astype(np.uint8)
+        ink = cv.kerf_offset(ink, kerf_mm, cv.px_per_mm(ink.shape[1], width_mm))
+        svg = cv.trace_binary(ink, width_mm, engine, turdsize=speckle_px, alphamax=smoothness,
+                              epsilon_px=simplify_px)
+        return (svg, _to_image([1.0 - ink.astype(np.float32)]))
+
+
+class CraftLabColorLayers:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "image": ("IMAGE",),
+                    "n_colors": ("INT", {"default": 5, "min": 2, "max": 24}),
+                    "min_area_px": ("INT", {"default": 150, "min": 0, "max": 100000}),
+                    "smooth": ("INT", {"default": 2, "min": 0, "max": 10}),
+                    "kmeans_seed": ("INT", {"default": 0, "min": 0, "max": 2 ** 31 - 1}),
+                },
+                "optional": {"mask": ("MASK",)}}
+
+    RETURN_TYPES = ("IMAGE", "MASK", "CRAFTLAB_LAYERS", "STRING")
+    RETURN_NAMES = ("posterized", "layer_masks", "layers", "palette")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, n_colors, min_area_px, smooth, kmeans_seed, mask=None):
+        im = _imgs(image)[0]
+        m = _masks(mask, 1)[0]
+        poster, masks, pal = cv.color_layers(im, n_colors, m, min_area_px, smooth, kmeans_seed)
+        hexes = ["#%02x%02x%02x" % tuple((p * 255).astype(int)) for p in pal]
+        return (_to_image([cv.composite_on_white(poster, m)]), _to_mask(list(masks)),
+                {"masks": masks, "palette": pal}, ", ".join(hexes))
+
+
+class CraftLabVectorizeLayers:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "layers": ("CRAFTLAB_LAYERS",),
+            "width_mm": ("FLOAT", {"default": 100.0, "min": 1.0, "max": 2000.0, "step": 1.0}),
+            "simplify_px": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1}),
+        }}
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("svg",)
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, layers, width_mm, simplify_px):
+        return (cv.trace_color_layers(layers["masks"], layers["palette"], width_mm, simplify_px),)
+
+
+class CraftLabCutOutline:
+    """Print-then-cut: offset contour around the subject + bleed-extended print file."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE",),
+            "mask": ("MASK",),
+            "width_mm": ("FLOAT", {"default": 75.0, "min": 1.0, "max": 2000.0, "step": 1.0}),
+            "offset_mm": ("FLOAT", {"default": 2.5, "min": 0.0, "max": 50.0, "step": 0.1}),
+            "smooth_mm": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 20.0, "step": 0.1}),
+            "border": (["white", "bleed"], {"default": "white",
+                                            "tooltip": "white sticker border, or extend artwork colours to the cut"}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "STRING", "IMAGE", "MASK")
+    RETURN_NAMES = ("print_image", "cutline_svg", "preview", "outline_mask")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, mask, width_mm, offset_mm, smooth_mm, border):
+        import cv2
+        im = _imgs(image)[0]
+        m = _masks(mask, 1)[0]
+        ppmm = cv.px_per_mm(im.shape[1], width_mm)
+        outline = cv.offset_outline(m, offset_mm * ppmm, smooth_mm * ppmm)
+        art = cv.composite_on_white(im, m)
+        if border == "bleed":
+            ring = ((outline >= 0.5) & (m < 0.5)).astype(np.uint8)
+            u8 = cv.to_u8(art)
+            r = max(3, int(offset_mm * ppmm))
+            art = cv.to_f32(cv2.inpaint(u8, ring * 255, r, cv2.INPAINT_TELEA))
+            art = np.where(outline[..., None] >= 0.5, art, 1.0)
+        svg = cv.cutline_svg(outline, width_mm)
+        prev = cv.draw_outline_preview(art, outline, thickness=max(2, im.shape[1] // 500))
+        return (_to_image([art]), svg, _to_image([prev]), _to_mask([outline]))
+
+
+# ---------------------------------------------------------------- relief / 3D
+class CraftLabDepthMap:
+    @classmethod
+    def INPUT_TYPES(cls):
+        from .ml_models import DEPTH_MODELS
+        return {"required": {
+            "image": ("IMAGE",),
+            "model": (list(DEPTH_MODELS.keys()), {"default": "Depth-Anything-V2-Small (Apache-2.0)"}),
+            "keep_loaded": ("BOOLEAN", {"default": False}),
+        }}
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("depth",)
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, model, keep_loaded):
+        from .ml_models import estimate_depth
+        outs = []
+        for im in _imgs(image):
+            d = estimate_depth(im, model, keep_loaded)
+            d = (d - d.min()) / max(float(d.max() - d.min()), 1e-6)
+            outs.append(d)
+        return (_to_image(outs),)
+
+
+class CraftLabReliefPrep:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "depth": ("IMAGE",),
+                    "gamma": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 4.0, "step": 0.01}),
+                    "blur_px": ("FLOAT", {"default": 1.5, "min": 0.0, "max": 20.0, "step": 0.1}),
+                    "levels": ("INT", {"default": 0, "min": 0, "max": 256,
+                                       "tooltip": "0 = smooth; 8-16 = stepped 2.5D layers"}),
+                    "background": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.01}),
+                    "low_pct": ("FLOAT", {"default": 2.0, "min": 0.0, "max": 49.0, "step": 0.5}),
+                    "high_pct": ("FLOAT", {"default": 98.0, "min": 51.0, "max": 100.0, "step": 0.5}),
+                    "detail": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 2.0, "step": 0.05,
+                                         "tooltip": "mix in fine texture from detail_image"}),
+                },
+                "optional": {"mask": ("MASK",), "detail_image": ("IMAGE",)}}
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("heightmap",)
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, depth, gamma, blur_px, levels, background, low_pct, high_pct, detail, mask=None,
+            detail_image=None):
+        ds = _imgs(depth)
+        ms = _masks(mask, len(ds))
+        dets = _imgs(detail_image) if detail_image is not None else [None] * len(ds)
+        out = [cv.relief_prep(cv.gray_of(d), m, low_pct, high_pct, gamma, blur_px, levels, background, detail,
+                              dets[min(i, len(dets) - 1)])
+               for i, (d, m) in enumerate(zip(ds, ms))]
+        return (_to_image(out),)
+
+
+# ---------------------------------------------------------------- savers
+class CraftLabSaveSVG:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"svg": ("STRING", {"forceInput": True}),
+                             "filename_prefix": ("STRING", {"default": "craftlab/vector"})}}
+
+    RETURN_TYPES = ()
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = CAT
+
+    def run(self, svg, filename_prefix):
+        path, name, sub = _save_path(filename_prefix, "svg")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(svg)
+        print(f"[CraftLab] saved {path}")
+        return {"ui": {"text": [os.path.join(sub, name)]}}
+
+
+class CraftLabSaveSTL:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "heightmap": ("IMAGE",),
+                    "filename_prefix": ("STRING", {"default": "craftlab/relief"}),
+                    "width_mm": ("FLOAT", {"default": 100.0, "min": 1.0, "max": 1000.0, "step": 1.0}),
+                    "max_height_mm": ("FLOAT", {"default": 4.0, "min": 0.1, "max": 200.0, "step": 0.1}),
+                    "base_mm": ("FLOAT", {"default": 2.0, "min": 0.0, "max": 50.0, "step": 0.1}),
+                    "grid": ("INT", {"default": 300, "min": 32, "max": 1500,
+                                     "tooltip": "mesh resolution along the long edge"}),
+                }}
+
+    RETURN_TYPES = ()
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = CAT
+
+    def run(self, heightmap, filename_prefix, width_mm, max_height_mm, base_mm, grid):
+        hm = cv.gray_of(_imgs(heightmap)[0])
+        path, name, sub = _save_path(filename_prefix, "stl")
+        n = cv.heightmap_to_stl(hm, path, width_mm, max_height_mm, base_mm, grid)
+        print(f"[CraftLab] saved {path} ({n} triangles)")
+        return {"ui": {"text": [os.path.join(sub, name)]}}
+
+
+# ---------------------------------------------------------------- challenge coins
+class CraftLabCoinDesign:
+    """Lays out a challenge-coin face: rim pattern, arc lettering, centre art or text, depth map."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        from . import coin as cn
+        fonts = list(cn.list_fonts().keys())
+        return {"required": {
+                    "style": (cn.STYLES, {"default": "enamel",
+                              "tooltip": "enamel = colour wells + metal walls; patina = blacken recesses; relief = 3D centre"}),
+                    "diameter_mm": ("FLOAT", {"default": 44.45, "min": 15.0, "max": 100.0, "step": 0.05,
+                                              "tooltip": "measure your blanks; 1.75 in = 44.45 mm, 2 in = 50.8 mm"}),
+                    "top_text": ("STRING", {"default": "THE SMITH FAMILY CREW"}),
+                    "bottom_text": ("STRING", {"default": "CHRISTMAS 2026"}),
+                    "center_text": ("STRING", {"multiline": True, "default": "",
+                                               "tooltip": "for backs: e.g. PRESENTED TO / NAME (used with or instead of art)"}),
+                    "font": (fonts, {"default": fonts[0]}),
+                    "text_mm": ("FLOAT", {"default": 3.2, "min": 1.0, "max": 10.0, "step": 0.1,
+                                          "tooltip": "capital letter height"}),
+                    "center_text_mm": ("FLOAT", {"default": 3.5, "min": 1.0, "max": 15.0, "step": 0.1}),
+                    "tracking_mm": ("FLOAT", {"default": 0.35, "min": -1.0, "max": 3.0, "step": 0.05}),
+                    "text_style": (["raised", "recessed"], {"default": "raised"}),
+                    "separator": (cn.SEPARATORS, {"default": "star"}),
+                    "rim_mm": ("FLOAT", {"default": 2.0, "min": 0.5, "max": 8.0, "step": 0.1}),
+                    "rim_pattern": (cn.RIM_PATTERNS, {"default": "beaded"}),
+                    "band_mm": ("FLOAT", {"default": 6.0, "min": 0.0, "max": 15.0, "step": 0.1,
+                                          "tooltip": "lettering ring width; 0 = no lettering ring"}),
+                    "ring_mm": ("FLOAT", {"default": 0.6, "min": 0.0, "max": 3.0, "step": 0.05}),
+                    "art_scale": ("FLOAT", {"default": 1.0, "min": 0.3, "max": 1.6, "step": 0.01}),
+                    "art_mode": (cn.ART_MODES, {"default": "auto", "tooltip": "patina style only"}),
+                    "ink_threshold": ("FLOAT", {"default": 0.5, "min": 0.05, "max": 0.95, "step": 0.01}),
+                    "field_depth_mm": ("FLOAT", {"default": 0.30, "min": 0.02, "max": 1.5, "step": 0.01}),
+                    "well_depth_mm": ("FLOAT", {"default": 0.35, "min": 0.05, "max": 1.5, "step": 0.01}),
+                    "relief_depth_mm": ("FLOAT", {"default": 0.60, "min": 0.05, "max": 2.0, "step": 0.01}),
+                    "wall_mm": ("FLOAT", {"default": 0.30, "min": 0.1, "max": 2.0, "step": 0.05,
+                                          "tooltip": "raised metal between enamel colours"}),
+                    "enamel_colors": ("INT", {"default": 4, "min": 1, "max": 12}),
+                    "darkest_is_metal": ("BOOLEAN", {"default": True,
+                                                     "tooltip": "black outlines in the art become raised metal"}),
+                    "field_color": ("STRING", {"default": "#1d3557", "tooltip": "enamel colour of the background/lettering ring"}),
+                    "min_well_mm2": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 50.0, "step": 0.1}),
+                    "metal": (list(cn.METALS.keys()), {"default": "brass"}),
+                    "px_per_mm": ("FLOAT", {"default": 25.0, "min": 8.0, "max": 60.0, "step": 1.0,
+                                            "tooltip": "25 px/mm = 635 dpi"}),
+                    "color_seed": ("INT", {"default": 0, "min": 0, "max": 99999}),
+                },
+                "optional": {
+                    "art": ("IMAGE",),
+                    "art_mask": ("MASK",),
+                    "relief_depth": ("IMAGE", {"lazy": True}),
+                }}
+
+    RETURN_TYPES = ("IMAGE", "IMAGE", "IMAGE", "CRAFTLAB_COIN", "STRING")
+    RETURN_NAMES = ("preview", "depth_map", "enamel_guide", "coin", "palette")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/coins"
+
+    def check_lazy_status(self, style, relief_depth=None, **kwargs):
+        return ["relief_depth"] if style == "relief" and relief_depth is None else []
+
+    def run(self, style, diameter_mm, top_text, bottom_text, center_text, font, text_mm, center_text_mm,
+            tracking_mm, text_style, separator, rim_mm, rim_pattern, band_mm, ring_mm, art_scale, art_mode,
+            ink_threshold, field_depth_mm, well_depth_mm, relief_depth_mm, wall_mm, enamel_colors,
+            darkest_is_metal, field_color, min_well_mm2, metal, px_per_mm, color_seed, art=None, art_mask=None,
+            relief_depth=None):
+        from . import coin as cn
+        a = _imgs(art)[0] if art is not None else None
+        m = _masks(art_mask, 1)[0] if art_mask is not None else None
+        d = cv.gray_of(_imgs(relief_depth)[0]) if (relief_depth is not None and style == "relief") else None
+        c = cn.build_coin(a, m, d, diameter_mm=diameter_mm, px_per_mm=px_per_mm, style=style, rim_mm=rim_mm,
+                          rim_pattern=rim_pattern, band_mm=band_mm, ring_mm=ring_mm, top_text=top_text,
+                          bottom_text=bottom_text, font=font, text_mm=text_mm, tracking_mm=tracking_mm,
+                          text_style=text_style, separator=separator, art_scale=art_scale, art_mode=art_mode,
+                          ink_threshold=ink_threshold, field_depth_mm=field_depth_mm, well_depth_mm=well_depth_mm,
+                          relief_depth_mm=relief_depth_mm, wall_mm=wall_mm, enamel_colors=enamel_colors,
+                          darkest_is_metal=darkest_is_metal, field_color=field_color, min_well_mm2=min_well_mm2,
+                          center_text=center_text, center_text_mm=center_text_mm, seed=color_seed)
+        c["metal"] = metal
+        guide, pal = cn.enamel_guide(c)
+        info = (f"{style} coin, D {diameter_mm} mm, max depth {c['max_depth_mm']:.2f} mm\n" + pal)
+        return (_to_image([cn.render_preview(c, metal)]), _to_image([cn.depth_image(c)]), _to_image([guide]),
+                c, info)
+
+
+class CraftLabCoinExport:
+    """Saves the true-size engrave files: depth PNG (with DPI), layered SVG, colour list."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "coin": ("CRAFTLAB_COIN",),
+            "filename_prefix": ("STRING", {"default": "craftlab/coin_front"}),
+            "black_is_deep": ("BOOLEAN", {"default": True,
+                                          "tooltip": "most 3D/relief engrave modes expect black = deepest"}),
+            "sixteen_bit": ("BOOLEAN", {"default": False}),
+            "svg_depth_steps": ("INT", {"default": 0, "min": 0, "max": 64,
+                                        "tooltip": "0 = one layer per distinct depth; relief: try 8-16"}),
+        }}
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("svg",)
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = CAT + "/coins"
+
+    def run(self, coin, filename_prefix, black_is_deep, sixteen_bit, svg_depth_steps):
+        from . import coin as cn
+        ppm = coin["px_per_mm"]
+        p_png, n_png, sub = _save_path(filename_prefix + "_depth", "png")
+        cn.save_png_dpi(cn.depth_image(coin, black_is_deep), p_png, ppm, sixteen_bit)
+        svg = cn.coin_svg(coin, svg_depth_steps)
+        p_svg, n_svg, _ = _save_path(filename_prefix, "svg")
+        with open(p_svg, "w", encoding="utf-8") as f:
+            f.write(svg)
+        _, pal = cn.enamel_guide(coin)
+        p_txt, n_txt, _ = _save_path(filename_prefix + "_info", "txt")
+        with open(p_txt, "w", encoding="utf-8") as f:
+            f.write(f"style: {coin['style']}\ndiameter_mm: {coin['diameter_mm']}\n"
+                    f"max_depth_mm: {coin['max_depth_mm']:.3f}\npx_per_mm: {ppm} (dpi {ppm * 25.4:.0f})\n"
+                    f"enamel colours:\n{pal}\n")
+        files = [os.path.join(sub, n) for n in (n_png, n_svg, n_txt)]
+        print("[CraftLab] coin files:", files)
+        return {"ui": {"text": files}, "result": (svg,)}
+
+
+class CraftLabCoinJig:
+    """Plywood holding jig (diode cut) + a sheet-size batch engrave file that lines up with it."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "coin": ("CRAFTLAB_COIN",),
+            "filename_prefix": ("STRING", {"default": "craftlab/coin_front_batch"}),
+            "sheet_w_mm": ("FLOAT", {"default": 200.0, "min": 50.0, "max": 600.0, "step": 1.0,
+                                     "tooltip": "F2 Ultra field is about 220 x 220 mm"}),
+            "sheet_h_mm": ("FLOAT", {"default": 200.0, "min": 50.0, "max": 600.0, "step": 1.0}),
+            "margin_mm": ("FLOAT", {"default": 8.0, "min": 0.0, "max": 50.0, "step": 0.5}),
+            "gap_mm": ("FLOAT", {"default": 5.0, "min": 1.0, "max": 50.0, "step": 0.5}),
+            "clearance_mm": ("FLOAT", {"default": 0.25, "min": 0.0, "max": 2.0, "step": 0.05,
+                                       "tooltip": "hole = coin + clearance; test-cut one hole first"}),
+            "notch_mm": ("FLOAT", {"default": 10.0, "min": 0.0, "max": 25.0, "step": 0.5,
+                                   "tooltip": "finger notch to lift coins out; 0 = none"}),
+            "save_jig_svg": ("BOOLEAN", {"default": True, "tooltip": "off for the back side (same jig)"}),
+            "black_is_deep": ("BOOLEAN", {"default": True}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "IMAGE", "STRING")
+    RETURN_NAMES = ("jig_preview", "batch_preview", "positions")
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = CAT + "/coins"
+
+    def run(self, coin, filename_prefix, sheet_w_mm, sheet_h_mm, margin_mm, gap_mm, clearance_mm, notch_mm,
+            save_jig_svg, black_is_deep):
+        import cv2
+        from . import coin as cn
+        D = coin["diameter_mm"]
+        ppm = coin["px_per_mm"]
+        svg, centres = cn.build_jig(D, sheet_w_mm, sheet_h_mm, margin_mm, gap_mm, clearance_mm, notch_mm)
+        files = []
+        if save_jig_svg:
+            p, n, sub = _save_path(filename_prefix + "_JIG_diode_cut", "svg")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(svg)
+            files.append(os.path.join(sub, n))
+        batch = cn.batch_layout(cn.depth_image(coin, black_is_deep), ppm, centres, sheet_w_mm, sheet_h_mm)
+        p, n, sub = _save_path(filename_prefix + "_engrave", "png")
+        cn.save_png_dpi(batch, p, ppm)
+        files.append(os.path.join(sub, n))
+        pos = json.dumps({"diameter_mm": D, "sheet_mm": [sheet_w_mm, sheet_h_mm], "centres_mm": centres})
+        p, n, sub = _save_path(filename_prefix + "_positions", "json")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(pos)
+        files.append(os.path.join(sub, n))
+        print("[CraftLab] jig files:", files)
+        small = cv2.resize(batch, (int(sheet_w_mm * 4), int(sheet_h_mm * 4)), interpolation=cv2.INTER_AREA)
+        jp = cn.jig_preview(D, centres, sheet_w_mm, sheet_h_mm, notch_mm, clearance_mm)
+        return {"ui": {"text": files}, "result": (_to_image([jp]), _to_image([small]), pos)}
+
+
+NODE_CLASS_MAPPINGS = {
+    "CraftLabAgentPrompt": CraftLabAgentPrompt,
+    "CraftLabAgentParse": CraftLabAgentParse,
+    "CraftLabResize": CraftLabResize,
+    "CraftLabRemoveBackground": CraftLabRemoveBackground,
+    "CraftLabLaserPrep": CraftLabLaserPrep,
+    "CraftLabMaterialPreview": CraftLabMaterialPreview,
+    "CraftLabVectorize": CraftLabVectorize,
+    "CraftLabColorLayers": CraftLabColorLayers,
+    "CraftLabVectorizeLayers": CraftLabVectorizeLayers,
+    "CraftLabCutOutline": CraftLabCutOutline,
+    "CraftLabDepthMap": CraftLabDepthMap,
+    "CraftLabReliefPrep": CraftLabReliefPrep,
+    "CraftLabSaveSVG": CraftLabSaveSVG,
+    "CraftLabSaveSTL": CraftLabSaveSTL,
+    "CraftLabCoinDesign": CraftLabCoinDesign,
+    "CraftLabCoinExport": CraftLabCoinExport,
+    "CraftLabCoinJig": CraftLabCoinJig,
+}
+
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "CraftLabAgentPrompt": "CraftLab ① Agent Brief",
+    "CraftLabAgentParse": "CraftLab ① Agent → Prompt & Size",
+    "CraftLabResize": "CraftLab Resize to Megapixels",
+    "CraftLabRemoveBackground": "CraftLab ③ Remove Background",
+    "CraftLabLaserPrep": "CraftLab ④ Laser Prep (dither/threshold)",
+    "CraftLabMaterialPreview": "CraftLab ④ Material Preview",
+    "CraftLabVectorize": "CraftLab ⑤ Vectorize (cut/score)",
+    "CraftLabColorLayers": "CraftLab ⑦ Colour Layers",
+    "CraftLabVectorizeLayers": "CraftLab ⑦ Vectorize Colour Layers",
+    "CraftLabCutOutline": "CraftLab ⑥ Print-then-Cut Outline",
+    "CraftLabDepthMap": "CraftLab ⑧ Depth Map",
+    "CraftLabReliefPrep": "CraftLab ⑧ Relief Prep",
+    "CraftLabSaveSVG": "CraftLab Save SVG",
+    "CraftLabSaveSTL": "CraftLab Save STL",
+    "CraftLabCoinDesign": "CraftLab Coin ◉ Design",
+    "CraftLabCoinExport": "CraftLab Coin ◉ Export (depth PNG + SVG)",
+    "CraftLabCoinJig": "CraftLab Coin ◉ Jig + Batch Layout",
+}

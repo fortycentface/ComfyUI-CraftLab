@@ -1,0 +1,120 @@
+# ComfyUI-CraftLab
+
+A local, Atomm-style "idea → ready-to-make file" pipeline for ComfyUI.
+MiniMax H3-Image does the generating. A local Qwen model acts as the craft agent.
+Free vision models (BiRefNet and Depth Anything V2) plus OpenCV, potrace and numpy prepare the files.
+After the one-time model downloads, nothing runs in the cloud.
+
+| Atomm stage | CraftLab node(s) | How it works |
+|---|---|---|
+| Agent understands what you want to make | **① Agent Brief → TextGenerateV2 → Agent → Prompt & Size** | Your idea, process and material go into a system prompt full of manufacturing rules. A local Qwen 3.5 9B returns JSON with a caption, an aspect ratio and tips. With `use_agent` off, the built-in rules are used and the LLM never loads (lazy input). |
+| AI image generation / editing | **② MiniMax H3-Image** (native ComfyUI nodes) | Distilled: 6 steps, cfg 1, euler/simple. Text-to-image, or edit a photo wired into Picture 1. |
+| Smart background removal | **③ Remove Background** | BiRefNet (MIT), or a no-AI border flood-fill. Flood-fill works well because the agent always asks for a white background. |
+| Laser prep | **④ Laser Prep + Material Preview** | Grayscale, CLAHE, contrast, gamma and unsharp mask, then Jarvis, Stucki, Floyd–Steinberg, Atkinson, Bayer, halftone, Otsu, adaptive or a fixed threshold. Invert for slate or black anodised metal. The preview simulates the burn on wood, slate, acrylic and other materials. |
+| Vectorization / cut files | **⑤ Vectorize** | potrace (best), vtracer, or OpenCV contours. Writes SVG with true mm size and optional kerf compensation. |
+| Print-then-cut / stickers | **⑥ Print-then-Cut Outline** | Distance-transform offset contour, red hairline cut SVG, white border or inpainted bleed. |
+| Layer separation | **⑦ Colour Layers** | k-means in CIELAB with speck cleanup. Produces one SVG group per colour (for layered cuts and UV print). |
+| Relief / 3D / crystal | **⑧ Depth Map + Relief Prep + Save STL** | Depth Anything V2 → percentile normalise, gamma, stepped levels, detail mix → height-map PNG and a watertight STL. |
+
+## Workflows (`workflows/`)
+
+- **craftlab_text_to_craft.json**: idea → everything.
+- **craftlab_photo_to_craft.json**: your photo → H3-Image edit (e.g. pet photo → line art) → everything.
+- **craftlab_cv_only.json**: no H3 and no LLM. Good for testing the pack, or for your own art.
+- **craftlab_challenge_coin.json** / **craftlab_challenge_coin_from_logo.json**: front + back challenge coins (see below).
+
+Every finished file lands in `ComfyUI/output/craftlab/`.
+To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
+
+## Challenge coins (`craftlab_challenge_coin.json`, `craftlab_challenge_coin_from_logo.json`)
+
+**Coin Design** builds a complete coin face at true size:
+- a rim (plain, beaded or rope);
+- lettering curved along the top and bottom, with star or dot separators;
+- a raised inner ring;
+- the centre: your emblem (AI-generated or your own logo), centre text for backs ("PRESENTED TO / NAME"), or both.
+
+It then renders a shaded preview in brass, gold, nickel, copper, antique bronze, black nickel or stainless.
+
+| style | what gets engraved | finishing |
+|---|---|---|
+| **enamel** | Colour areas become recessed wells (≈0.35 mm). Black outlines and 0.3 mm walls stay as raised metal. The background and lettering ring become one field-colour well. | Fill each well with soft-enamel paint or tinted epoxy/UV resin, following the colour-by-number guide. Overfill slightly, cure, then sand or polish flush. |
+| **patina** | The field around raised lettering and art is recessed (≈0.3 mm). Line art becomes engraved lines. | Blacken with brass black / Jax-type antiquing, let it dry, then polish the high points with fine pads (fine steel wool, 1000+ grit). |
+| **relief** | The centre is sculpted from a Depth Anything map (0.6 mm range) inside a recessed lettering ring. | Antique, then polish, so the depth reads clearly. |
+
+**Coin Export** saves:
+- `coin_*_depth.png`: grayscale with DPI embedded (imports at true size), black = deepest;
+- `coin_*.svg`: `engrave_stepN` fill layers (run each with your depth settings for stepped 2.5D depth), plus hidden `enamel_N_<hex>` layers for reference;
+- `coin_*_info.txt`: the enamel colour list.
+
+**Coin Jig** saves:
+- `*_JIG_diode_cut.svg`: holes = coin + 0.25 mm, each with a finger notch. Cut it from ply as thick as the coin, then glue it onto a plain sheet of the same size;
+- `*_batch_engrave.png`: the coin repeated at every hole on one 200 × 200 mm sheet;
+- `*_positions.json`: the hole centres.
+
+Put the jig against a fixed corner stop and line up the sheet image's top-left corner with the jig's. One job then engraves every coin.
+
+Coin tips:
+- **Measure your blanks** with calipers and set `diameter_mm` exactly (1.75 in = 44.45 mm, 2 in = 50.8 mm). Test-cut one jig hole before the full jig.
+- Back side: flip each coin left-to-right in its hole, then run the back batch file. Front and back must use the same diameter, rim and band settings.
+- Run a test coin first. Dial in depth per pass on a scrap blank, and clean with isopropyl alcohol before patina or enamel.
+- To add fonts, drop `.ttf`/`.otf` files into `CraftLab/fonts/` or `ComfyUI/models/fonts/`. Anton, Montserrat and Crimson Text are bundled (SIL OFL).
+- For the agent, process `coin_enamel` asks H3-Image for thick-outline flat-colour art; `coin_patina` asks for woodcut-style line work. Neither includes text or a border, because the generator adds those.
+
+## Install
+
+```bash
+cd ComfyUI/custom_nodes
+cp -r /path/to/ComfyUI-CraftLab .
+pip install -r ComfyUI-CraftLab/requirements.txt   # use ComfyUI's python/venv
+sudo apt install potrace                            # recommended best tracer
+```
+
+You need **ComfyUI 0.45.0 or newer** for the native MiniMax H3-Image nodes and `TextGenerateV2`. Update ComfyUI first, then restart it and drag a workflow JSON onto the canvas.
+
+### Model files (same files as Comfy-Org's official H3-Image templates)
+
+| File | Folder | Size | HF repo |
+|---|---|---|---|
+| `minimax_h3_image_pruned_int8_convrot.safetensors` | `models/diffusion_models/` | 21 GB | Comfy-Org/MiniMax-H3-Image |
+| `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` | `models/text_encoders/` | 25 GB | Comfy-Org/MiniMax-H3 |
+| `minimax_h3_image_vae_fp16.safetensors` | `models/vae/` | 1.2 GB | Comfy-Org/MiniMax-H3-Image |
+| `qwen3.5_9b_w4a8_gptq.safetensors` (craft agent) | `models/text_encoders/` | 7.3 GB | Comfy-Org/Qwen3.5 |
+
+Easiest path: open ComfyUI's **Templates → MiniMax H3 Image** once and let it fetch the missing models.
+Alternatively, use `hf download <repo> <path-in-repo> --local-dir ComfyUI/models`. Check each repo's *Files* tab for the exact path; these repos keep files under `diffusion_models/`, `text_encoders/` and `vae/`.
+
+Community FP8, NVFP4 and GGUF quants exist (see MiniMax-AI/awesome-minimax-h3-integration). To use one, just pick it in the UNET loader.
+
+The helper models download themselves on first use into `models/craftlab/`:
+BiRefNet (~0.9 GB) and Depth-Anything-V2-Small (~0.1 GB). After that you can set `HF_HUB_OFFLINE=1`.
+
+### Hardware
+
+The H3 weights above total about 55 GB on disk. ComfyUI loads and offloads them in turn: the agent LLM, then the H3 text encoder, then the diffusion model.
+Plan on a 24 GB+ GPU and plenty of system RAM (64 GB+ is comfortable). This is an estimate, not a measured figure.
+
+If you're short on memory:
+- turn `use_agent` off;
+- generate at 2–4 MP (the `megapixels` widget). Laser work rarely needs 16 MP;
+- set the background-removal / depth `keep_loaded` options to off (the default).
+
+## Tips
+
+- **Processes** are editable "recipes" in `agent.py` (`PROCESSES`). Add your own (a coaster, an ornament, a puzzle and so on) with a style string, rules and tips.
+- Set `width_mm` in Vectorize/Cut Outline to your real part width. SVGs import at true size into xTool Studio, LightBurn and Inkscape.
+- `kerf_mm` ≈ 0.1–0.2 for a diode or 10 W laser on 3 mm plywood or acrylic.
+- Dithering: Jarvis or Stucki for photos on wood; halftone + invert on slate. Error-diffusion runs in pure Python unless `numba` is installed (then it takes milliseconds).
+- `source = mask` in Vectorize traces the silhouette (a cut-out). `dark_pixels` traces the line art (score or engrave vector).
+- Relief: `levels` 8–16 gives a stepped 2.5D carve. The STL `max_height_mm`/`base_mm` sets slab thickness for 3D printing or a crystal engraving import.
+
+## Licences (check before selling products)
+
+- CraftLab code: MIT (see LICENSE).
+- **MiniMax H3-Image**: open weights under MiniMax's licence. ComfyUI's H3 docs note that commercial use of locally generated outputs requires a MiniMax commercial licence. Read the model card's licence before selling.
+- BiRefNet: MIT. Depth-Anything-V2-**Small**: Apache-2.0. Base/Large: CC-BY-NC-4.0 (non-commercial).
+- potrace: GPL (it runs as a separate program; that's fine for personal or business use of its output).
+
+## Regenerating the workflows
+
+`python tools/build_workflows.py` rebuilds the JSON from the node definitions, so widget order always matches the code.

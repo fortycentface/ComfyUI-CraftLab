@@ -1,0 +1,1396 @@
+{
+ "id": "ed719872-15fa-47a6-82fc-12d83733c8bb",
+ "revision": 0,
+ "last_node_id": 26,
+ "last_link_id": 30,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -620,
+    0
+   ],
+   "size": [
+    460,
+    300
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "# CraftLab - CV only (no generation)\n\nBring your own image/photo. Runs only background removal, dithering, tracing, offsets,\ncolour quantisation and depth (no H3, no LLM) - good for testing the pack or low-VRAM machines.\n"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "LoadImage",
+   "pos": [
+    -620,
+    360
+   ],
+   "size": [
+    460,
+    480
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "your_photo.png",
+    "image"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "CraftLabResize",
+   "pos": [
+    -620,
+    900
+   ],
+   "size": [
+    460,
+    110
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      2,
+      25,
+      28
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabResize"
+   },
+   "widgets_values": [
+    4.0,
+    32
+   ],
+   "title": "CraftLab Resize to Megapixels"
+  },
+  {
+   "id": 4,
+   "type": "CraftLabRemoveBackground",
+   "pos": [
+    0,
+    60
+   ],
+   "size": [
+    360,
+    260
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 2
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image_on_white",
+     "name": "image_on_white",
+     "type": "IMAGE",
+     "links": [
+      5,
+      10,
+      14,
+      19
+     ]
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": [
+      3,
+      6,
+      11,
+      15,
+      20,
+      27
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabRemoveBackground"
+   },
+   "widgets_values": [
+    "BiRefNet (MIT, best)",
+    0.5,
+    0.08,
+    false,
+    200,
+    1,
+    false
+   ],
+   "title": "CraftLab ③ Remove Background"
+  },
+  {
+   "id": 5,
+   "type": "MaskToImage",
+   "pos": [
+    0,
+    380
+   ],
+   "size": [
+    360,
+    60
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      4
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "MaskToImage"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 6,
+   "type": "PreviewImage",
+   "pos": [
+    0,
+    500
+   ],
+   "size": [
+    360,
+    300
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 4
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Subject mask"
+  },
+  {
+   "id": 7,
+   "type": "CraftLabLaserPrep",
+   "pos": [
+    540,
+    60
+   ],
+   "size": [
+    360,
+    330
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 6,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "engrave_image",
+     "name": "engrave_image",
+     "type": "IMAGE",
+     "links": [
+      7,
+      8
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabLaserPrep"
+   },
+   "widgets_values": [
+    "jarvis",
+    0.0,
+    1.15,
+    1.0,
+    1.5,
+    0.5,
+    0.5,
+    false,
+    6
+   ],
+   "title": "CraftLab ④ Laser Prep (dither/threshold)"
+  },
+  {
+   "id": 8,
+   "type": "SaveImage",
+   "pos": [
+    940,
+    60
+   ],
+   "size": [
+    380,
+    400
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 7
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/02_engrave"
+   ]
+  },
+  {
+   "id": 9,
+   "type": "CraftLabMaterialPreview",
+   "pos": [
+    540,
+    450
+   ],
+   "size": [
+    360,
+    90
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "engrave_image",
+     "name": "engrave_image",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      9
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabMaterialPreview"
+   },
+   "widgets_values": [
+    "basswood"
+   ],
+   "title": "CraftLab ④ Material Preview"
+  },
+  {
+   "id": 10,
+   "type": "PreviewImage",
+   "pos": [
+    940,
+    520
+   ],
+   "size": [
+    380,
+    340
+   ],
+   "flags": {},
+   "order": 24,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 9
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Production preview"
+  },
+  {
+   "id": 11,
+   "type": "CraftLabVectorize",
+   "pos": [
+    1420,
+    60
+   ],
+   "size": [
+    360,
+    330
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 10
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 11,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      12
+     ]
+    },
+    {
+     "localized_name": "traced_preview",
+     "name": "traced_preview",
+     "type": "IMAGE",
+     "links": [
+      13
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabVectorize"
+   },
+   "widgets_values": [
+    "dark_pixels",
+    0.5,
+    100.0,
+    0.0,
+    "auto",
+    8,
+    1.0,
+    1.0
+   ],
+   "title": "CraftLab ⑤ Vectorize (cut/score)"
+  },
+  {
+   "id": 12,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    1420,
+    450
+   ],
+   "size": [
+    360,
+    90
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 12
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/03_vector"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 13,
+   "type": "PreviewImage",
+   "pos": [
+    1820,
+    60
+   ],
+   "size": [
+    360,
+    360
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 13
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Traced shapes"
+  },
+  {
+   "id": 14,
+   "type": "CraftLabCutOutline",
+   "pos": [
+    0,
+    1060
+   ],
+   "size": [
+    360,
+    230
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 14
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 15
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "print_image",
+     "name": "print_image",
+     "type": "IMAGE",
+     "links": [
+      16
+     ]
+    },
+    {
+     "localized_name": "cutline_svg",
+     "name": "cutline_svg",
+     "type": "STRING",
+     "links": [
+      17
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      18
+     ]
+    },
+    {
+     "localized_name": "outline_mask",
+     "name": "outline_mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabCutOutline"
+   },
+   "widgets_values": [
+    75.0,
+    2.5,
+    1.0,
+    "white"
+   ],
+   "title": "CraftLab ⑥ Print-then-Cut Outline"
+  },
+  {
+   "id": 15,
+   "type": "SaveImage",
+   "pos": [
+    400,
+    1060
+   ],
+   "size": [
+    360,
+    360
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 16
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/04_sticker_print"
+   ],
+   "title": "Print file"
+  },
+  {
+   "id": 16,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    0,
+    1350
+   ],
+   "size": [
+    360,
+    90
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 17
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/04_sticker_cutline"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 17,
+   "type": "PreviewImage",
+   "pos": [
+    400,
+    1470
+   ],
+   "size": [
+    360,
+    340
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 18
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Cut line preview"
+  },
+  {
+   "id": 18,
+   "type": "CraftLabColorLayers",
+   "pos": [
+    880,
+    1060
+   ],
+   "size": [
+    360,
+    230
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 19
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 20,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "posterized",
+     "name": "posterized",
+     "type": "IMAGE",
+     "links": [
+      23
+     ]
+    },
+    {
+     "localized_name": "layer_masks",
+     "name": "layer_masks",
+     "type": "MASK",
+     "links": null
+    },
+    {
+     "localized_name": "layers",
+     "name": "layers",
+     "type": "CRAFTLAB_LAYERS",
+     "links": [
+      21
+     ]
+    },
+    {
+     "localized_name": "palette",
+     "name": "palette",
+     "type": "STRING",
+     "links": [
+      24
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabColorLayers"
+   },
+   "widgets_values": [
+    5,
+    150,
+    2,
+    0
+   ],
+   "title": "CraftLab ⑦ Colour Layers"
+  },
+  {
+   "id": 19,
+   "type": "CraftLabVectorizeLayers",
+   "pos": [
+    880,
+    1350
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "layers",
+     "name": "layers",
+     "type": "CRAFTLAB_LAYERS",
+     "link": 21
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      22
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabVectorizeLayers"
+   },
+   "widgets_values": [
+    100.0,
+    1.0
+   ],
+   "title": "CraftLab ⑦ Vectorize Colour Layers"
+  },
+  {
+   "id": 20,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    880,
+    1520
+   ],
+   "size": [
+    360,
+    90
+   ],
+   "flags": {},
+   "order": 25,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 22
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/05_color_layers"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 21,
+   "type": "PreviewImage",
+   "pos": [
+    1280,
+    1060
+   ],
+   "size": [
+    360,
+    360
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 23
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Posterized layers"
+  },
+  {
+   "id": 22,
+   "type": "PreviewAny",
+   "pos": [
+    1280,
+    1480
+   ],
+   "size": [
+    360,
+    100
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 24
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Palette"
+  },
+  {
+   "id": 23,
+   "type": "CraftLabDepthMap",
+   "pos": [
+    1760,
+    1060
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 25
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "links": [
+      26
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabDepthMap"
+   },
+   "widgets_values": [
+    "Depth-Anything-V2-Small (Apache-2.0)",
+    false
+   ],
+   "title": "CraftLab ⑧ Depth Map"
+  },
+  {
+   "id": 24,
+   "type": "CraftLabReliefPrep",
+   "pos": [
+    1760,
+    1230
+   ],
+   "size": [
+    360,
+    300
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "link": 26
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 27,
+     "shape": 7
+    },
+    {
+     "localized_name": "detail_image",
+     "name": "detail_image",
+     "type": "IMAGE",
+     "link": 28,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "heightmap",
+     "name": "heightmap",
+     "type": "IMAGE",
+     "links": [
+      29,
+      30
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabReliefPrep"
+   },
+   "widgets_values": [
+    1.0,
+    1.5,
+    0,
+    0.0,
+    2.0,
+    98.0,
+    0.0
+   ],
+   "title": "CraftLab ⑧ Relief Prep"
+  },
+  {
+   "id": 25,
+   "type": "SaveImage",
+   "pos": [
+    2160,
+    1060
+   ],
+   "size": [
+    360,
+    360
+   ],
+   "flags": {},
+   "order": 22,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 29
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/06_relief"
+   ],
+   "title": "Relief height-map"
+  },
+  {
+   "id": 26,
+   "type": "CraftLabSaveSTL",
+   "pos": [
+    2160,
+    1480
+   ],
+   "size": [
+    360,
+    200
+   ],
+   "flags": {},
+   "order": 23,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "heightmap",
+     "name": "heightmap",
+     "type": "IMAGE",
+     "link": 30
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSTL"
+   },
+   "widgets_values": [
+    "craftlab/relief",
+    100.0,
+    4.0,
+    2.0,
+    300
+   ],
+   "title": "CraftLab Save STL"
+  }
+ ],
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   4,
+   1,
+   5,
+   0,
+   "MASK"
+  ],
+  [
+   4,
+   5,
+   0,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   5,
+   4,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   4,
+   1,
+   7,
+   1,
+   "MASK"
+  ],
+  [
+   7,
+   7,
+   0,
+   8,
+   0,
+   "IMAGE"
+  ],
+  [
+   8,
+   7,
+   0,
+   9,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   9,
+   0,
+   10,
+   0,
+   "IMAGE"
+  ],
+  [
+   10,
+   4,
+   0,
+   11,
+   0,
+   "IMAGE"
+  ],
+  [
+   11,
+   4,
+   1,
+   11,
+   1,
+   "MASK"
+  ],
+  [
+   12,
+   11,
+   0,
+   12,
+   0,
+   "STRING"
+  ],
+  [
+   13,
+   11,
+   1,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   14,
+   4,
+   0,
+   14,
+   0,
+   "IMAGE"
+  ],
+  [
+   15,
+   4,
+   1,
+   14,
+   1,
+   "MASK"
+  ],
+  [
+   16,
+   14,
+   0,
+   15,
+   0,
+   "IMAGE"
+  ],
+  [
+   17,
+   14,
+   1,
+   16,
+   0,
+   "STRING"
+  ],
+  [
+   18,
+   14,
+   2,
+   17,
+   0,
+   "IMAGE"
+  ],
+  [
+   19,
+   4,
+   0,
+   18,
+   0,
+   "IMAGE"
+  ],
+  [
+   20,
+   4,
+   1,
+   18,
+   1,
+   "MASK"
+  ],
+  [
+   21,
+   18,
+   2,
+   19,
+   0,
+   "CRAFTLAB_LAYERS"
+  ],
+  [
+   22,
+   19,
+   0,
+   20,
+   0,
+   "STRING"
+  ],
+  [
+   23,
+   18,
+   0,
+   21,
+   0,
+   "IMAGE"
+  ],
+  [
+   24,
+   18,
+   3,
+   22,
+   0,
+   "STRING"
+  ],
+  [
+   25,
+   3,
+   0,
+   23,
+   0,
+   "IMAGE"
+  ],
+  [
+   26,
+   23,
+   0,
+   24,
+   0,
+   "IMAGE"
+  ],
+  [
+   27,
+   4,
+   1,
+   24,
+   1,
+   "MASK"
+  ],
+  [
+   28,
+   3,
+   0,
+   24,
+   2,
+   "IMAGE"
+  ],
+  [
+   29,
+   24,
+   0,
+   25,
+   0,
+   "IMAGE"
+  ],
+  [
+   30,
+   24,
+   0,
+   26,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Input image",
+   "bounding": [
+    -660,
+    280,
+    540,
+    770
+   ],
+   "color": "#666",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "③ Isolate subject",
+   "bounding": [
+    -40,
+    -20,
+    440,
+    860
+   ],
+   "color": "#444",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "④ Engrave - laser prep + material preview",
+   "bounding": [
+    500,
+    -20,
+    860,
+    920
+   ],
+   "color": "#b06634",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "⑤ Cut / score - vectorize to SVG (mm, kerf)",
+   "bounding": [
+    1380,
+    -20,
+    840,
+    600
+   ],
+   "color": "#335",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 5,
+   "title": "⑥ Sticker / print-then-cut",
+   "bounding": [
+    -40,
+    980,
+    840,
+    870
+   ],
+   "color": "#a88",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 6,
+   "title": "⑦ Colour layers - print / layered cut",
+   "bounding": [
+    840,
+    980,
+    840,
+    670
+   ],
+   "color": "#2a6",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 7,
+   "title": "⑧ Relief / 3D - depth -> height-map + STL",
+   "bounding": [
+    1720,
+    980,
+    840,
+    740
+   ],
+   "color": "#456",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.45,
+   "offset": [
+    200,
+    300
+   ]
+  }
+ },
+ "version": 0.4
+}
