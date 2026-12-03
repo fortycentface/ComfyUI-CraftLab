@@ -107,6 +107,8 @@ If you're short on memory:
 
 ## Tips
 
+- The **Craft agent** (TextGenerateV2) node starts collapsed, because its live output keeps growing the box while it thinks. Its reasoning appears in the scrollable **Agent thinking** box once it finishes. Click the node's dot to expand it and change settings. Set `thinking` to false for faster runs; the agent still returns valid JSON.
+
 - **Processes** are editable "recipes" in `agent.py` (`PROCESSES`). Add your own (a coaster, an ornament, a puzzle and so on) with a style string, rules and tips.
 - Set `width_mm` in Vectorize/Cut Outline to your real part width. SVGs import at true size into xTool Studio, LightBurn and Inkscape.
 - `kerf_mm` ≈ 0.1–0.2 for a diode or 10 W laser on 3 mm plywood or acrylic.

@@ -224,7 +224,10 @@ def add_agent(g, x, y, mode, idea, process="engrave_lineart", **parse_kw):
     ap = g.add("CraftLabAgentPrompt", (x, y), size=[380, 300], idea=idea, process=process, mode=mode)
     pe = g.add("CLIPLoader", (x, y + 360), title="Load local LLM (craft agent)", size=[380, 130],
                clip_name=PE_LLM)
-    tg = g.add("TextGenerateV2", (x + 430, y), title="Craft agent (local Qwen)", size=[380, 470])
+    tg = g.add("TextGenerateV2", (x + 430, y), title="Craft agent (local Qwen) - collapsed, click the dot to expand",
+               size=[380, 130])
+    g.nodes[tg]["flags"] = {"collapsed": True}  # its live text output grows the node; keep it folded
+    th = g.add("PreviewAny", (x + 430, y + 180), title="Agent thinking (scroll)", size=[380, 300])
     ps = g.add("CraftLabAgentParse", (x + 860, y), size=[360, 200], **parse_kw)
     pv = g.add("PreviewAny", (x + 860, y + 260), title="Final prompt", size=[360, 220])
     tp = g.add("PreviewAny", (x + 860, y + 530), title="Agent production tips", size=[360, 120])
@@ -233,9 +236,10 @@ def add_agent(g, x, y, mode, idea, process="engrave_lineart", **parse_kw):
     g.link(ap, "task_prompt", tg, "prompt")
     g.link(ap, "brief", ps, "brief")
     g.link(tg, "generated_text", ps, "agent_output")
+    g.link(tg, "thinking", th, "source")
     g.link(ps, "prompt", pv, "source")
     g.link(ps, "tips", tp, "source")
-    g.group("① Describe it - local craft agent", [ap, pe, tg, ps, pv, tp], "#8A8")
+    g.group("① Describe it - local craft agent", [ap, pe, tg, th, ps, pv, tp], "#8A8")
     return ps
 
 
