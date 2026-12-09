@@ -88,6 +88,35 @@ CORE = {
                       outputs=[("IMAGE", "IMAGE")]),
     "ImageCompare": dict(sockets=[("image_a", "IMAGE", None, "image_a"), ("image_b", "IMAGE", None, "image_b")],
                          widgets=[], outputs=[]),
+    # kijai/ComfyUI-segment-anything-2 + kijai/ComfyUI-KJNodes (layout from kijai's example workflows)
+    "DownloadAndLoadSAM2Model": dict(sockets=[], widgets=[("model", "COMBO"), ("segmentor", "COMBO"),
+                                                          ("device", "COMBO"), ("precision", "COMBO")],
+                                     outputs=[("sam2_model", "SAM2MODEL")]),
+    "Sam2Segmentation": dict(
+        sockets=[("sam2_model", "SAM2MODEL", None, "sam2_model"), ("image", "IMAGE", None, "image"),
+                 ("bboxes", "BBOX", 7, "bboxes")],
+        widgets=[("keep_model_loaded", "BOOLEAN"), ("coordinates_positive", "STRING"),
+                 ("coordinates_negative", "STRING"), ("individual_objects", "BOOLEAN")],
+        outputs=[("mask", "MASK")]),
+    "PointsEditor": dict(
+        sockets=[("bg_image", "IMAGE", 7, "bg_image")],
+        widgets=[("points_store", "STRING"), ("coordinates", "STRING"), ("neg_coordinates", "STRING"),
+                 ("bbox_store", "STRING"), ("bboxes", "STRING"), ("bbox_format", "COMBO"), ("width", "INT"),
+                 ("height", "INT"), ("normalize", "BOOLEAN"), ("_dom1", "X"), ("_dom2", "X"), ("_dom3", "X")],
+        outputs=[("positive_coords", "STRING"), ("negative_coords", "STRING"), ("bbox", "BBOX"),
+                 ("bbox_mask", "MASK"), ("cropped_image", "IMAGE")]),
+    # native SAM 3.1 (layout from Comfy-Org's utility_image_segment_sam3.json)
+    "CheckpointLoaderSimple": dict(sockets=[], widgets=[("ckpt_name", "COMBO")],
+                                   outputs=[("MODEL", "MODEL"), ("CLIP", "CLIP"), ("VAE", "VAE")]),
+    "CLIPTextEncode": dict(sockets=[("clip", "CLIP", None, "clip")], widgets=[("text", "STRING")],
+                           outputs=[("CONDITIONING", "CONDITIONING")]),
+    "SAM3_Detect": dict(
+        sockets=[("model", "MODEL", None, "model"), ("image", "IMAGE", None, "image"),
+                 ("conditioning", "CONDITIONING", 7, "conditioning"), ("bboxes", "BOUNDING_BOX", 7, "bboxes"),
+                 ("positive_coords", "STRING", 7, "positive_coords"),
+                 ("negative_coords", "STRING", 7, "negative_coords")],
+        widgets=[("threshold", "FLOAT"), ("refine_iterations", "INT"), ("individual_masks", "BOOLEAN")],
+        outputs=[("masks", "MASK"), ("bboxes", "BOUNDING_BOX")]),
 }
 CORE_DEFAULTS = {
     "UNETLoader": [H3_UNET, "default"],
@@ -103,7 +132,15 @@ CORE_DEFAULTS = {
     "LoadDA3Model": ["depth_anything_3_mono_large.safetensors", "default"],
     "DA3Inference": [504, "upper_bound_resize", "mono"],
     "DA3Render": ["depth", "v2_style", False],
+    "DownloadAndLoadSAM2Model": ["sam2_hiera_base_plus.safetensors", "single_image", "cuda", "bf16"],
+    "Sam2Segmentation": [True, "", "", True],
+    "PointsEditor": ['{"positive":[{"x":512,"y":512}],"negative":[{"x":8,"y":8}]}', '[{"x":512,"y":512}]',
+                     '[{"x":8,"y":8}]', "[{}]", "[{}]", "xyxy", 1024, 1024, False, None, None, None],
+    "CheckpointLoaderSimple": ["sam3.1_multiplex_fp16.safetensors"],
+    "CLIPTextEncode": [""],
+    "SAM3_Detect": [0.5, 2, True],
 }
+SAM3_URL = "https://huggingface.co/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors"
 DA3_URL = ("https://huggingface.co/Comfy-Org/Depth-Anything-3/resolve/main/geometry_estimation/"
            "depth_anything_3_mono_large.safetensors")
 
@@ -148,7 +185,7 @@ class Graph:
             if k not in names:
                 raise KeyError(f"{typ} has no widget {k}; has {names}")
             vals[names.index(k)] = v
-        if None in vals:
+        if None in vals and typ != "PointsEditor":
             raise ValueError(f"{typ}: missing widget values {list(zip(names, vals))}")
         n_rows = len(sp["sockets"]) + len(sp["widgets"]) + len(sp["outputs"])
         node = {
@@ -682,6 +719,127 @@ def build_depth_bas_relief():
     return g
 
 
+# ------------------------------------------------------------------ SAM2 / SAM3: elements -> vector
+NOTE_SAM2 = """# CraftLab - pick elements with SAM2, get vector-ready files
+
+**Needs two node packs** (install from Manager → Custom Nodes Manager, no Git URL needed):
+`ComfyUI-segment-anything-2` and `ComfyUI-KJNodes` (both by kijai). SAM2 models download themselves.
+
+**How to pick elements**
+1. Load your image and press **Run** once. The image appears in the **Points Editor**.
+2. In the Points Editor, put **one positive point on each element** you want (each point = one element),
+   and negative points on things to exclude. The node shows its own controls/help.
+3. Press **Run** again. *Refine Masks + Pick* shows every element **numbered**. To drop some,
+   type e.g. `1,3,5-7` in its `keep` box and run again (SAM2 is cached, so this is quick).
+
+**Then**: masks are mapped to full resolution, edges snapped to the photo, holes/islands cleaned.
+*Prep for Vector* `mode`: `ink_lines` (dark lines inside each element), `silhouette` (outline = cut path)
+or `posterize` (flat colours). *Trace + Save SVG* writes one layered SVG with every element in place,
+plus one SVG and one clean PNG per element (`ComfyUI/output/craftlab/`). Set `width_mm` to the real width
+of the whole image.
+
+Better masks: choose a `sam2.1_hiera_large` model in the loader if your version lists it.
+"""
+
+NOTE_SAM3 = """# CraftLab - name the elements (SAM 3.1), get vector-ready files
+
+**No extra node packs**: SAM 3.1 is built into ComfyUI. Model `sam3.1_multiplex_fp16.safetensors`
+goes in `models/checkpoints/` (ComfyUI offers to download it).
+
+**How to pick elements**: type what to extract in **Elements to find**, e.g. `owl`, `star`, `lettering`.
+Every match becomes its own numbered element (`individual_masks` on). Want a second kind of thing?
+Select the two **bypassed** nodes in "Second prompt (optional)", press **Ctrl+B**, and type it there.
+Too many or too few matches: change `threshold` on SAM3 Detect. Then use `keep` (e.g. `1,3,5-7`) in
+*Refine Masks + Pick* to choose from the numbered preview, and run again.
+
+Prompts are short noun phrases (SAM3 reads up to ~32 tokens). Points also work: wire a JSON point list
+like `[{"x":100,"y":200}]` into SAM3 Detect's positive_coords.
+
+Then: full-res edge snapping and cleanup, *Prep for Vector* (`ink_lines` / `silhouette` / `posterize`),
+and *Trace + Save SVG* (one layered SVG + one SVG and PNG per element). Set `width_mm` to the real width.
+"""
+
+
+def add_elements_tail(g, x, y, img_src, masks_src, pad_src=None, masks2_src=None):
+    rf = g.add("CraftLabMaskRefine", (x, y), size=[400, 420])
+    g.link(img_src, "IMAGE", rf, "image")
+    g.link(masks_src[0], masks_src[1], rf, "masks")
+    if pad_src:
+        g.link(pad_src[0], pad_src[1], rf, "pad")
+    if masks2_src:
+        g.link(masks2_src[0], masks2_src[1], rf, "masks_2")
+    nb = g.add("PreviewImage", (x + 450, y), title="Numbered elements (use 'keep' to choose)", size=[520, 460])
+    inf = g.add("PreviewAny", (x, y + 480), title="Elements found", size=[400, 110])
+    g.link(rf, "numbered_preview", nb, "images")
+    g.link(rf, "info", inf, "source")
+    g.group("Refine + choose elements", [rf, nb, inf], "#2a6")
+
+    px = x + 1080
+    pr = g.add("CraftLabElementsPrep", (px, y), size=[400, 380])
+    cs = g.add("PreviewImage", (px + 450, y), title="Vector-ready elements", size=[460, 460])
+    g.link(img_src, "IMAGE", pr, "image")
+    g.link(rf, "masks", pr, "masks")
+    g.link(pr, "contact_sheet", cs, "images")
+    sv = g.add("CraftLabElementsToSVG", (px, y + 440), size=[400, 250])
+    g.link(pr, "elements", sv, "elements")
+    g.group("Prep for vector + trace (SVG per element + layered SVG)", [pr, cs, sv], "#335")
+
+
+def build_sam2_elements():
+    g = Graph()
+    g.add("MarkdownNote", (-620, -40), size=[480, 820], text=NOTE_SAM2)
+    li = g.add("LoadImage", (-620, 840), size=[480, 500])
+    g.group("Your image", [li], "#666")
+    fs = g.add("CraftLabFitSquare", (0, 0), size=[360, 90])
+    pe = g.add("PointsEditor", (410, 0), title="Points Editor - one positive point per element",
+               size=[700, 760])
+    lm = g.add("DownloadAndLoadSAM2Model", (0, 150), size=[360, 170])
+    sg = g.add("Sam2Segmentation", (1160, 0), size=[360, 200])
+    mp = g.add("PreviewImage", (1160, 260), title="SAM2 masks (raw)", size=[360, 360])
+    mi = g.add("MaskToImage", (1160, 680), size=[360, 60])
+    g.link(li, "IMAGE", fs, "image")
+    g.link(fs, "square_image", pe, "bg_image")
+    g.link(lm, "sam2_model", sg, "sam2_model")
+    g.link(fs, "square_image", sg, "image")
+    g.link(pe, "positive_coords", sg, "coordinates_positive")
+    g.link(pe, "negative_coords", sg, "coordinates_negative")
+    g.link(sg, "mask", mi, "mask")
+    g.link(mi, "IMAGE", mp, "images")
+    g.group("Pick elements with SAM2 (Run once, click points, Run again)", [fs, pe, lm, sg, mp, mi], "#a1309b")
+    add_elements_tail(g, 0, 920, li, (sg, "mask"), pad_src=(fs, "pad"))
+    return g
+
+
+def build_sam3_elements():
+    g = Graph()
+    g.add("MarkdownNote", (-620, -40), size=[480, 820], text=NOTE_SAM3)
+    li = g.add("LoadImage", (-620, 840), size=[480, 500])
+    g.group("Your image", [li], "#666")
+    ck = g.add("CheckpointLoaderSimple", (0, 0), title="Load SAM 3.1", size=[380, 110])
+    g.nodes[ck]["properties"]["models"] = [{"name": "sam3.1_multiplex_fp16.safetensors", "url": SAM3_URL,
+                                             "directory": "checkpoints"}]
+    te = g.add("CLIPTextEncode", (0, 170), title="Elements to find", size=[380, 160], text="star")
+    d1 = g.add("SAM3_Detect", (430, 0), size=[380, 230])
+    te2 = g.add("CLIPTextEncode", (0, 420), title="Second prompt (optional, bypassed)", size=[380, 160],
+                text="moon")
+    d2 = g.add("SAM3_Detect", (430, 420), title="SAM3 Detect - second prompt (bypassed)", size=[380, 230])
+    for n_ in (te2, d2):
+        g.nodes[n_]["mode"] = 4
+    mi = g.add("MaskToImage", (860, 0), size=[340, 60])
+    mp = g.add("PreviewImage", (860, 120), title="SAM3 masks (raw)", size=[340, 360])
+    g.link(ck, "CLIP", te, "clip")
+    g.link(ck, "CLIP", te2, "clip")
+    for d_, t_ in ((d1, te), (d2, te2)):
+        g.link(ck, "MODEL", d_, "model")
+        g.link(li, "IMAGE", d_, "image")
+        g.link(t_, "CONDITIONING", d_, "conditioning")
+    g.link(d1, "masks", mi, "mask")
+    g.link(mi, "IMAGE", mp, "images")
+    g.group("Name the elements - SAM 3.1 (built in)", [ck, te, d1, te2, d2, mi, mp], "#a1309b")
+    add_elements_tail(g, 0, 800, li, (d1, "masks"), masks2_src=(d2, "masks"))
+    return g
+
+
 def validate(wf):
     ids = {n["id"]: n for n in wf["nodes"]}
     for lid, s, so, d, di, t in wf["links"]:
@@ -704,7 +862,9 @@ if __name__ == "__main__":
                      ("craftlab_cv_only", build_cv), ("craftlab_challenge_coin", build_coin_t2i),
                      ("craftlab_challenge_coin_from_logo", build_coin_logo),
                      ("craftlab_depth_from_image", build_depth_image), ("craftlab_depth_from_text", build_depth_text),
-                     ("craftlab_depth_bas_relief_h3", build_depth_bas_relief)]:
+                     ("craftlab_depth_bas_relief_h3", build_depth_bas_relief),
+                     ("craftlab_sam2_elements_to_vector", build_sam2_elements),
+                     ("craftlab_sam3_elements_to_vector", build_sam3_elements)]:
         wf = fn().to_json()
         validate(wf)
         p = os.path.join(OUT, name + ".json")

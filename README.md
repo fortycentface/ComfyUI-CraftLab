@@ -23,9 +23,26 @@ After the one-time model downloads, nothing runs in the cloud.
 - **craftlab_cv_only.json**: no H3 and no LLM. Good for testing the pack, or for your own art.
 - **craftlab_challenge_coin.json** / **craftlab_challenge_coin_from_logo.json**: front + back challenge coins (see below).
 - **craftlab_depth_from_image.json** / **_from_text.json** / **_bas_relief_h3.json**: clean depth maps (see below).
+- **craftlab_sam3_elements_to_vector.json** / **craftlab_sam2_elements_to_vector.json**: pick elements, get vector-ready files (see below).
 
 Every finished file lands in `ComfyUI/output/craftlab/`.
 To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
+
+## Pick elements → vector (`craftlab_sam3_elements_to_vector`, `craftlab_sam2_elements_to_vector`)
+
+Both workflows extract chosen elements from an image, clean them up, and write vector-ready files:
+
+- **SAM 3.1 (built into ComfyUI, no extra packs):** type what to extract (`owl`, `star`, `lettering`). Every match becomes its own numbered element. A second prompt is included but bypassed; press Ctrl+B to enable it.
+- **SAM2 (needs kijai's `ComfyUI-segment-anything-2` + `ComfyUI-KJNodes` from Manager):** press Run once so the image appears in the **Points Editor**. Click one positive point per element, then Run again.
+
+What happens next:
+
+| Node | What it does |
+|---|---|
+| **Fit to Square** (SAM2 only) | Letterboxes the photo to 1024 × 1024, so Points Editor clicks and SAM2 share one coordinate space. |
+| **Refine Masks + Pick** | Maps SAM masks back to the full-resolution photo and snaps edges to the photo (guided filter). Fills small holes (large intentional holes stay), drops stray islands, smooths. Shows every element **numbered**; type `keep` = `1,3,5-7` to choose, or `merge` to combine them. |
+| **Prep for Vector** | Crops each element and makes it vector-ready: `ink_lines` (dark line work inside the element), `silhouette` (outline = cut path) or `posterize` (flat colour layers). Supersampling smooths the curves. |
+| **Trace + Save SVG** | potrace / vtracer / OpenCV. Saves one layered SVG with every element in its original place (`element_N` groups, sized by `width_mm`), plus one SVG and one clean PNG per element. |
 
 ## Clean depth maps (`craftlab_depth_from_image`, `craftlab_depth_from_text`, `craftlab_depth_bas_relief_h3`)
 

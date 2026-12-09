@@ -1,0 +1,940 @@
+{
+ "id": "e0c28d3a-5da1-442d-b4b6-dde42d545616",
+ "revision": 0,
+ "last_node_id": 15,
+ "last_link_id": 19,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -620,
+    -40
+   ],
+   "size": [
+    480,
+    820
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "# CraftLab - name the elements (SAM 3.1), get vector-ready files\n\n**No extra node packs**: SAM 3.1 is built into ComfyUI. Model `sam3.1_multiplex_fp16.safetensors`\ngoes in `models/checkpoints/` (ComfyUI offers to download it).\n\n**How to pick elements**: type what to extract in **Elements to find**, e.g. `owl`, `star`, `lettering`.\nEvery match becomes its own numbered element (`individual_masks` on). Want a second kind of thing?\nSelect the two **bypassed** nodes in \"Second prompt (optional)\", press **Ctrl+B**, and type it there.\nToo many or too few matches: change `threshold` on SAM3 Detect. Then use `keep` (e.g. `1,3,5-7`) in\n*Refine Masks + Pick* to choose from the numbered preview, and run again.\n\nPrompts are short noun phrases (SAM3 reads up to ~32 tokens). Points also work: wire a JSON point list\nlike `[{\"x\":100,\"y\":200}]` into SAM3 Detect's positive_coords.\n\nThen: full-res edge snapping and cleanup, *Prep for Vector* (`ink_lines` / `silhouette` / `posterize`),\nand *Trace + Save SVG* (one layered SVG + one SVG and PNG per element). Set `width_mm` to the real width.\n"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "LoadImage",
+   "pos": [
+    -620,
+    840
+   ],
+   "size": [
+    480,
+    500
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      4,
+      7,
+      11,
+      16
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "your_photo.png",
+    "image"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "CheckpointLoaderSimple",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    380,
+    110
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      3,
+      6
+     ]
+    },
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      1,
+      2
+     ]
+    },
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CheckpointLoaderSimple",
+    "models": [
+     {
+      "name": "sam3.1_multiplex_fp16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors",
+      "directory": "checkpoints"
+     }
+    ]
+   },
+   "widgets_values": [
+    "sam3.1_multiplex_fp16.safetensors"
+   ],
+   "title": "Load SAM 3.1"
+  },
+  {
+   "id": 4,
+   "type": "CLIPTextEncode",
+   "pos": [
+    0,
+    170
+   ],
+   "size": [
+    380,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      5
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "star"
+   ],
+   "title": "Elements to find"
+  },
+  {
+   "id": 5,
+   "type": "SAM3_Detect",
+   "pos": [
+    430,
+    0
+   ],
+   "size": [
+    380,
+    230
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 3
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 5,
+     "shape": 7
+    },
+    {
+     "localized_name": "bboxes",
+     "name": "bboxes",
+     "type": "BOUNDING_BOX",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "positive_coords",
+     "name": "positive_coords",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "negative_coords",
+     "name": "negative_coords",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "links": [
+      9,
+      12
+     ]
+    },
+    {
+     "localized_name": "bboxes",
+     "name": "bboxes",
+     "type": "BOUNDING_BOX",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SAM3_Detect"
+   },
+   "widgets_values": [
+    0.5,
+    2,
+    true
+   ]
+  },
+  {
+   "id": 6,
+   "type": "CLIPTextEncode",
+   "pos": [
+    0,
+    420
+   ],
+   "size": [
+    380,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 4,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 2
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      8
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "moon"
+   ],
+   "title": "Second prompt (optional, bypassed)"
+  },
+  {
+   "id": 7,
+   "type": "SAM3_Detect",
+   "pos": [
+    430,
+    420
+   ],
+   "size": [
+    380,
+    230
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 4,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 6
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 7
+    },
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 8,
+     "shape": 7
+    },
+    {
+     "localized_name": "bboxes",
+     "name": "bboxes",
+     "type": "BOUNDING_BOX",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "positive_coords",
+     "name": "positive_coords",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "negative_coords",
+     "name": "negative_coords",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "links": [
+      13
+     ]
+    },
+    {
+     "localized_name": "bboxes",
+     "name": "bboxes",
+     "type": "BOUNDING_BOX",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SAM3_Detect"
+   },
+   "widgets_values": [
+    0.5,
+    2,
+    true
+   ],
+   "title": "SAM3 Detect - second prompt (bypassed)"
+  },
+  {
+   "id": 8,
+   "type": "MaskToImage",
+   "pos": [
+    860,
+    0
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      10
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "MaskToImage"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 9,
+   "type": "PreviewImage",
+   "pos": [
+    860,
+    120
+   ],
+   "size": [
+    340,
+    360
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 10
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "SAM3 masks (raw)"
+  },
+  {
+   "id": 10,
+   "type": "CraftLabMaskRefine",
+   "pos": [
+    0,
+    800
+   ],
+   "size": [
+    400,
+    420
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 11
+    },
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "link": 12
+    },
+    {
+     "localized_name": "pad",
+     "name": "pad",
+     "type": "CRAFTLAB_PAD",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "masks_2",
+     "name": "masks_2",
+     "type": "MASK",
+     "link": 13,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "links": [
+      17
+     ]
+    },
+    {
+     "localized_name": "numbered_preview",
+     "name": "numbered_preview",
+     "type": "IMAGE",
+     "links": [
+      14
+     ]
+    },
+    {
+     "localized_name": "info",
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      15
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabMaskRefine"
+   },
+   "widgets_values": [
+    "all",
+    false,
+    6,
+    0.001,
+    0.5,
+    400,
+    200,
+    1.5,
+    0
+   ],
+   "title": "CraftLab Elements ◈ Refine Masks + Pick"
+  },
+  {
+   "id": 11,
+   "type": "PreviewImage",
+   "pos": [
+    450,
+    800
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 14
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Numbered elements (use 'keep' to choose)"
+  },
+  {
+   "id": 12,
+   "type": "PreviewAny",
+   "pos": [
+    0,
+    1280
+   ],
+   "size": [
+    400,
+    110
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 15
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Elements found"
+  },
+  {
+   "id": 13,
+   "type": "CraftLabElementsPrep",
+   "pos": [
+    1080,
+    800
+   ],
+   "size": [
+    400,
+    380
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 16
+    },
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "link": 17
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "elements",
+     "name": "elements",
+     "type": "CRAFTLAB_ELEMENTS",
+     "links": [
+      19
+     ]
+    },
+    {
+     "localized_name": "element_bitmaps",
+     "name": "element_bitmaps",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "contact_sheet",
+     "name": "contact_sheet",
+     "type": "IMAGE",
+     "links": [
+      18
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementsPrep"
+   },
+   "widgets_values": [
+    "ink_lines",
+    "otsu",
+    0.5,
+    4,
+    2,
+    16,
+    30,
+    1,
+    0
+   ],
+   "title": "CraftLab Elements ◈ Prep for Vector"
+  },
+  {
+   "id": 14,
+   "type": "PreviewImage",
+   "pos": [
+    1530,
+    800
+   ],
+   "size": [
+    460,
+    460
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 18
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Vector-ready elements"
+  },
+  {
+   "id": 15,
+   "type": "CraftLabElementsToSVG",
+   "pos": [
+    1080,
+    1240
+   ],
+   "size": [
+    400,
+    250
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "elements",
+     "name": "elements",
+     "type": "CRAFTLAB_ELEMENTS",
+     "link": 19
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementsToSVG"
+   },
+   "widgets_values": [
+    "craftlab/elements",
+    200.0,
+    "auto",
+    4,
+    1.0,
+    true
+   ],
+   "title": "CraftLab Elements ◈ Trace + Save SVG"
+  }
+ ],
+ "links": [
+  [
+   1,
+   3,
+   1,
+   4,
+   0,
+   "CLIP"
+  ],
+  [
+   2,
+   3,
+   1,
+   6,
+   0,
+   "CLIP"
+  ],
+  [
+   3,
+   3,
+   0,
+   5,
+   0,
+   "MODEL"
+  ],
+  [
+   4,
+   2,
+   0,
+   5,
+   1,
+   "IMAGE"
+  ],
+  [
+   5,
+   4,
+   0,
+   5,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   6,
+   3,
+   0,
+   7,
+   0,
+   "MODEL"
+  ],
+  [
+   7,
+   2,
+   0,
+   7,
+   1,
+   "IMAGE"
+  ],
+  [
+   8,
+   6,
+   0,
+   7,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   9,
+   5,
+   0,
+   8,
+   0,
+   "MASK"
+  ],
+  [
+   10,
+   8,
+   0,
+   9,
+   0,
+   "IMAGE"
+  ],
+  [
+   11,
+   2,
+   0,
+   10,
+   0,
+   "IMAGE"
+  ],
+  [
+   12,
+   5,
+   0,
+   10,
+   1,
+   "MASK"
+  ],
+  [
+   13,
+   7,
+   0,
+   10,
+   3,
+   "MASK"
+  ],
+  [
+   14,
+   10,
+   1,
+   11,
+   0,
+   "IMAGE"
+  ],
+  [
+   15,
+   10,
+   2,
+   12,
+   0,
+   "STRING"
+  ],
+  [
+   16,
+   2,
+   0,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   17,
+   10,
+   0,
+   13,
+   1,
+   "MASK"
+  ],
+  [
+   18,
+   13,
+   2,
+   14,
+   0,
+   "IMAGE"
+  ],
+  [
+   19,
+   13,
+   0,
+   15,
+   0,
+   "CRAFTLAB_ELEMENTS"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Your image",
+   "bounding": [
+    -660,
+    760,
+    560,
+    620
+   ],
+   "color": "#666",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "Name the elements - SAM 3.1 (built in)",
+   "bounding": [
+    -40,
+    -80,
+    1280,
+    770
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "Refine + choose elements",
+   "bounding": [
+    -40,
+    720,
+    1050,
+    710
+   ],
+   "color": "#2a6",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "Prep for vector + trace (SVG per element + layered SVG)",
+   "bounding": [
+    1040,
+    720,
+    990,
+    810
+   ],
+   "color": "#335",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.45,
+   "offset": [
+    200,
+    300
+   ]
+  }
+ },
+ "version": 0.4
+}

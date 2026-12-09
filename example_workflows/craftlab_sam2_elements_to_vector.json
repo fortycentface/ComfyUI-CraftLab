@@ -1,0 +1,859 @@
+{
+ "id": "52449713-3a5f-4ad2-b3c7-af8f9dcfee17",
+ "revision": 0,
+ "last_node_id": 14,
+ "last_link_id": 17,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -620,
+    -40
+   ],
+   "size": [
+    480,
+    820
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "# CraftLab - pick elements with SAM2, get vector-ready files\n\n**Needs two node packs** (install from Manager → Custom Nodes Manager, no Git URL needed):\n`ComfyUI-segment-anything-2` and `ComfyUI-KJNodes` (both by kijai). SAM2 models download themselves.\n\n**How to pick elements**\n1. Load your image and press **Run** once. The image appears in the **Points Editor**.\n2. In the Points Editor, put **one positive point on each element** you want (each point = one element),\n   and negative points on things to exclude. The node shows its own controls/help.\n3. Press **Run** again. *Refine Masks + Pick* shows every element **numbered**. To drop some,\n   type e.g. `1,3,5-7` in its `keep` box and run again (SAM2 is cached, so this is quick).\n\n**Then**: masks are mapped to full resolution, edges snapped to the photo, holes/islands cleaned.\n*Prep for Vector* `mode`: `ink_lines` (dark lines inside each element), `silhouette` (outline = cut path)\nor `posterize` (flat colours). *Trace + Save SVG* writes one layered SVG with every element in place,\nplus one SVG and one clean PNG per element (`ComfyUI/output/craftlab/`). Set `width_mm` to the real width\nof the whole image.\n\nBetter masks: choose a `sam2.1_hiera_large` model in the loader if your version lists it.\n"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "LoadImage",
+   "pos": [
+    -620,
+    840
+   ],
+   "size": [
+    480,
+    500
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1,
+      9,
+      14
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "your_photo.png",
+    "image"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "CraftLabFitSquare",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    360,
+    90
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "square_image",
+     "name": "square_image",
+     "type": "IMAGE",
+     "links": [
+      2,
+      4
+     ]
+    },
+    {
+     "localized_name": "pad",
+     "name": "pad",
+     "type": "CRAFTLAB_PAD",
+     "links": [
+      11
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabFitSquare"
+   },
+   "widgets_values": [
+    1024
+   ],
+   "title": "CraftLab Elements ◈ Fit to Square (for SAM2)"
+  },
+  {
+   "id": 4,
+   "type": "PointsEditor",
+   "pos": [
+    410,
+    0
+   ],
+   "size": [
+    700,
+    760
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "bg_image",
+     "name": "bg_image",
+     "type": "IMAGE",
+     "link": 2,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "positive_coords",
+     "name": "positive_coords",
+     "type": "STRING",
+     "links": [
+      5
+     ]
+    },
+    {
+     "localized_name": "negative_coords",
+     "name": "negative_coords",
+     "type": "STRING",
+     "links": [
+      6
+     ]
+    },
+    {
+     "localized_name": "bbox",
+     "name": "bbox",
+     "type": "BBOX",
+     "links": null
+    },
+    {
+     "localized_name": "bbox_mask",
+     "name": "bbox_mask",
+     "type": "MASK",
+     "links": null
+    },
+    {
+     "localized_name": "cropped_image",
+     "name": "cropped_image",
+     "type": "IMAGE",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PointsEditor"
+   },
+   "widgets_values": [
+    "{\"positive\":[{\"x\":512,\"y\":512}],\"negative\":[{\"x\":8,\"y\":8}]}",
+    "[{\"x\":512,\"y\":512}]",
+    "[{\"x\":8,\"y\":8}]",
+    "[{}]",
+    "[{}]",
+    "xyxy",
+    1024,
+    1024,
+    false,
+    null,
+    null,
+    null
+   ],
+   "title": "Points Editor - one positive point per element"
+  },
+  {
+   "id": 5,
+   "type": "DownloadAndLoadSAM2Model",
+   "pos": [
+    0,
+    150
+   ],
+   "size": [
+    360,
+    170
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "sam2_model",
+     "name": "sam2_model",
+     "type": "SAM2MODEL",
+     "links": [
+      3
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "DownloadAndLoadSAM2Model"
+   },
+   "widgets_values": [
+    "sam2_hiera_base_plus.safetensors",
+    "single_image",
+    "cuda",
+    "bf16"
+   ]
+  },
+  {
+   "id": 6,
+   "type": "Sam2Segmentation",
+   "pos": [
+    1160,
+    0
+   ],
+   "size": [
+    360,
+    200
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "sam2_model",
+     "name": "sam2_model",
+     "type": "SAM2MODEL",
+     "link": 3
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "localized_name": "bboxes",
+     "name": "bboxes",
+     "type": "BBOX",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "coordinates_positive",
+     "name": "coordinates_positive",
+     "type": "STRING",
+     "widget": {
+      "name": "coordinates_positive"
+     },
+     "link": 5
+    },
+    {
+     "localized_name": "coordinates_negative",
+     "name": "coordinates_negative",
+     "type": "STRING",
+     "widget": {
+      "name": "coordinates_negative"
+     },
+     "link": 6
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": [
+      7,
+      10
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Sam2Segmentation"
+   },
+   "widgets_values": [
+    true,
+    "",
+    "",
+    true
+   ]
+  },
+  {
+   "id": 7,
+   "type": "PreviewImage",
+   "pos": [
+    1160,
+    260
+   ],
+   "size": [
+    360,
+    360
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "SAM2 masks (raw)"
+  },
+  {
+   "id": 8,
+   "type": "MaskToImage",
+   "pos": [
+    1160,
+    680
+   ],
+   "size": [
+    360,
+    60
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      8
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "MaskToImage"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 9,
+   "type": "CraftLabMaskRefine",
+   "pos": [
+    0,
+    920
+   ],
+   "size": [
+    400,
+    420
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 9
+    },
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "link": 10
+    },
+    {
+     "localized_name": "pad",
+     "name": "pad",
+     "type": "CRAFTLAB_PAD",
+     "link": 11,
+     "shape": 7
+    },
+    {
+     "localized_name": "masks_2",
+     "name": "masks_2",
+     "type": "MASK",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "links": [
+      15
+     ]
+    },
+    {
+     "localized_name": "numbered_preview",
+     "name": "numbered_preview",
+     "type": "IMAGE",
+     "links": [
+      12
+     ]
+    },
+    {
+     "localized_name": "info",
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      13
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabMaskRefine"
+   },
+   "widgets_values": [
+    "all",
+    false,
+    6,
+    0.001,
+    0.5,
+    400,
+    200,
+    1.5,
+    0
+   ],
+   "title": "CraftLab Elements ◈ Refine Masks + Pick"
+  },
+  {
+   "id": 10,
+   "type": "PreviewImage",
+   "pos": [
+    450,
+    920
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 12
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Numbered elements (use 'keep' to choose)"
+  },
+  {
+   "id": 11,
+   "type": "PreviewAny",
+   "pos": [
+    0,
+    1400
+   ],
+   "size": [
+    400,
+    110
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 13
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Elements found"
+  },
+  {
+   "id": 12,
+   "type": "CraftLabElementsPrep",
+   "pos": [
+    1080,
+    920
+   ],
+   "size": [
+    400,
+    380
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 14
+    },
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "link": 15
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "elements",
+     "name": "elements",
+     "type": "CRAFTLAB_ELEMENTS",
+     "links": [
+      17
+     ]
+    },
+    {
+     "localized_name": "element_bitmaps",
+     "name": "element_bitmaps",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "contact_sheet",
+     "name": "contact_sheet",
+     "type": "IMAGE",
+     "links": [
+      16
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementsPrep"
+   },
+   "widgets_values": [
+    "ink_lines",
+    "otsu",
+    0.5,
+    4,
+    2,
+    16,
+    30,
+    1,
+    0
+   ],
+   "title": "CraftLab Elements ◈ Prep for Vector"
+  },
+  {
+   "id": 13,
+   "type": "PreviewImage",
+   "pos": [
+    1530,
+    920
+   ],
+   "size": [
+    460,
+    460
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 16
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Vector-ready elements"
+  },
+  {
+   "id": 14,
+   "type": "CraftLabElementsToSVG",
+   "pos": [
+    1080,
+    1360
+   ],
+   "size": [
+    400,
+    250
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "elements",
+     "name": "elements",
+     "type": "CRAFTLAB_ELEMENTS",
+     "link": 17
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementsToSVG"
+   },
+   "widgets_values": [
+    "craftlab/elements",
+    200.0,
+    "auto",
+    4,
+    1.0,
+    true
+   ],
+   "title": "CraftLab Elements ◈ Trace + Save SVG"
+  }
+ ],
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   5,
+   0,
+   6,
+   0,
+   "SAM2MODEL"
+  ],
+  [
+   4,
+   3,
+   0,
+   6,
+   1,
+   "IMAGE"
+  ],
+  [
+   5,
+   4,
+   0,
+   6,
+   3,
+   "STRING"
+  ],
+  [
+   6,
+   4,
+   1,
+   6,
+   4,
+   "STRING"
+  ],
+  [
+   7,
+   6,
+   0,
+   8,
+   0,
+   "MASK"
+  ],
+  [
+   8,
+   8,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   2,
+   0,
+   9,
+   0,
+   "IMAGE"
+  ],
+  [
+   10,
+   6,
+   0,
+   9,
+   1,
+   "MASK"
+  ],
+  [
+   11,
+   3,
+   1,
+   9,
+   2,
+   "CRAFTLAB_PAD"
+  ],
+  [
+   12,
+   9,
+   1,
+   10,
+   0,
+   "IMAGE"
+  ],
+  [
+   13,
+   9,
+   2,
+   11,
+   0,
+   "STRING"
+  ],
+  [
+   14,
+   2,
+   0,
+   12,
+   0,
+   "IMAGE"
+  ],
+  [
+   15,
+   9,
+   0,
+   12,
+   1,
+   "MASK"
+  ],
+  [
+   16,
+   12,
+   2,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   17,
+   12,
+   0,
+   14,
+   0,
+   "CRAFTLAB_ELEMENTS"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Your image",
+   "bounding": [
+    -660,
+    760,
+    560,
+    620
+   ],
+   "color": "#666",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "Pick elements with SAM2 (Run once, click points, Run again)",
+   "bounding": [
+    -40,
+    -80,
+    1600,
+    880
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "Refine + choose elements",
+   "bounding": [
+    -40,
+    840,
+    1050,
+    710
+   ],
+   "color": "#2a6",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "Prep for vector + trace (SVG per element + layered SVG)",
+   "bounding": [
+    1040,
+    840,
+    990,
+    810
+   ],
+   "color": "#335",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.45,
+   "offset": [
+    200,
+    300
+   ]
+  }
+ },
+ "version": 0.4
+}

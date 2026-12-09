@@ -805,6 +805,192 @@ class CraftLabSaveDepth:
         return {"ui": {"text": files}}
 
 
+# ---------------------------------------------------------------- SAM2 / SAM3 elements -> vector
+class CraftLabFitSquare:
+    """Letterbox an image into a white square (Points Editor + SAM2 work in this space)."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"image": ("IMAGE",),
+                             "size": ("INT", {"default": 1024, "min": 256, "max": 4096, "step": 64})}}
+
+    RETURN_TYPES = ("IMAGE", "CRAFTLAB_PAD")
+    RETURN_NAMES = ("square_image", "pad")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/elements"
+
+    def run(self, image, size):
+        from . import elements as el
+        sq, pad = el.fit_square(_imgs(image)[0], size)
+        return (_to_image([sq]), pad)
+
+
+class CraftLabMaskRefine:
+    """SAM masks -> clean full-resolution element masks, with a numbered preview to pick from."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "image": ("IMAGE", {"tooltip": "the ORIGINAL full-resolution image"}),
+                    "masks": ("MASK", {"tooltip": "one mask per element (SAM2 individual_objects / SAM3 individual_masks)"}),
+                    "keep": ("STRING", {"default": "all",
+                                        "tooltip": "which numbered elements to keep, e.g. 1,3,5-7 (see the preview)"}),
+                    "merge": ("BOOLEAN", {"default": False, "tooltip": "combine the kept elements into one"}),
+                    "edge_snap_radius": ("INT", {"default": 6, "min": 0, "max": 64,
+                                                 "tooltip": "guided filter: pulls mask edges onto the photo's edges"}),
+                    "edge_snap_eps": ("FLOAT", {"default": 0.001, "min": 0.00001, "max": 0.1, "step": 0.0001}),
+                    "threshold": ("FLOAT", {"default": 0.5, "min": 0.05, "max": 0.95, "step": 0.01}),
+                    "fill_holes_max_px": ("INT", {"default": 400, "min": -1, "max": 10000000,
+                                                  "tooltip": "fill enclosed holes up to this area; -1 = all, 0 = none"}),
+                    "min_island_px": ("INT", {"default": 200, "min": 0, "max": 10000000}),
+                    "smooth_px": ("FLOAT", {"default": 1.5, "min": 0.0, "max": 20.0, "step": 0.1}),
+                    "grow_px": ("INT", {"default": 0, "min": -50, "max": 50}),
+                },
+                "optional": {"pad": ("CRAFTLAB_PAD",), "masks_2": ("MASK",)}}
+
+    RETURN_TYPES = ("MASK", "IMAGE", "STRING")
+    RETURN_NAMES = ("masks", "numbered_preview", "info")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/elements"
+
+    @staticmethod
+    def _parse_keep(keep, n):
+        keep = (keep or "all").strip().lower()
+        if keep in ("", "all", "*"):
+            return list(range(n))
+        idx = []
+        for part in keep.replace(" ", "").split(","):
+            if "-" in part:
+                a, b = part.split("-", 1)
+                idx += list(range(int(a) - 1, int(b)))
+            elif part:
+                idx.append(int(part) - 1)
+        return [i for i in dict.fromkeys(idx) if 0 <= i < n]
+
+    def run(self, image, masks, keep, merge, edge_snap_radius, edge_snap_eps, threshold, fill_holes_max_px,
+            min_island_px, smooth_px, grow_px, pad=None, masks_2=None):
+        from . import elements as el
+        img = _imgs(image)[0]
+        H, W = img.shape[:2]
+        raw = [m for m in masks.detach().cpu().float().numpy().reshape(-1, *masks.shape[-2:])]
+        if masks_2 is not None:
+            raw += [m for m in masks_2.detach().cpu().float().numpy().reshape(-1, *masks_2.shape[-2:])]
+        scale = max(H, W) / 1024.0
+        clean = []
+        for m in raw:
+            m = el.unfit_mask(m, pad, (H, W))
+            if m.max() < 0.5:
+                continue
+            r = el.refine_mask(m, img, int(round(edge_snap_radius * scale)), edge_snap_eps, threshold,
+                               int(fill_holes_max_px * scale * scale) if fill_holes_max_px > 0 else fill_holes_max_px,
+                               int(min_island_px * scale * scale), smooth_px * scale, int(round(grow_px * scale)))
+            if r.any():
+                clean.append(r)
+        idx = self._parse_keep(keep, len(clean))
+        chosen = [clean[i] for i in idx]
+        if merge and chosen:
+            chosen = [np.clip(np.sum(chosen, axis=0), 0, 1)]
+        if not chosen:
+            chosen = [np.zeros((H, W), np.float32)]
+        preview = el.overlay(img, clean)  # always number ALL found elements so you can choose
+        info = f"{len(clean)} elements found; keeping {len(idx)}: " + ", ".join(str(i + 1) for i in idx)
+        return (_to_mask(chosen), _to_image([preview]), info)
+
+
+class CraftLabElementsPrep:
+    """Crop each element and make it vector-ready: silhouette, ink lines, or flat colours."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "image": ("IMAGE",),
+                    "masks": ("MASK",),
+                    "mode": (["ink_lines", "silhouette", "posterize"], {"default": "ink_lines",
+                             "tooltip": "ink_lines = trace dark lines inside the element; silhouette = outline only "
+                                        "(cut path); posterize = flat colour layers"}),
+                    "ink_method": (["otsu", "adaptive", "fixed"], {"default": "otsu"}),
+                    "threshold": ("FLOAT", {"default": 0.5, "min": 0.01, "max": 0.99, "step": 0.01,
+                                            "tooltip": "fixed ink method only"}),
+                    "n_colors": ("INT", {"default": 4, "min": 2, "max": 16}),
+                    "supersample": ("INT", {"default": 2, "min": 1, "max": 4,
+                                            "tooltip": "upscale before binarising for smoother curves"}),
+                    "pad_px": ("INT", {"default": 16, "min": 0, "max": 512}),
+                    "despeckle_px": ("INT", {"default": 30, "min": 0, "max": 100000}),
+                    "close_gaps_px": ("INT", {"default": 1, "min": 0, "max": 10}),
+                    "color_seed": ("INT", {"default": 0, "min": 0, "max": 99999}),
+                }}
+
+    RETURN_TYPES = ("CRAFTLAB_ELEMENTS", "IMAGE", "IMAGE")
+    RETURN_NAMES = ("elements", "element_bitmaps", "contact_sheet")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/elements"
+
+    def run(self, image, masks, mode, ink_method, threshold, n_colors, supersample, pad_px, despeckle_px,
+            close_gaps_px, color_seed):
+        from . import elements as el
+        img = _imgs(image)[0]
+        H, W = img.shape[:2]
+        ms = [m for m in masks.detach().cpu().float().numpy().reshape(-1, *masks.shape[-2:])]
+        els = []
+        for m in ms:
+            if m.shape != (H, W):
+                m = el.unfit_mask(m, None, (H, W))
+            e = el.prep_element(img, m, mode, pad_px, supersample, ink_method, threshold, n_colors, despeckle_px,
+                                close_gaps_px, color_seed)
+            if e is not None:
+                els.append(e)
+        prevs = [e["preview"] for e in els] or [np.ones((64, 64, 3), np.float32)]
+        data = {"elements": els, "img_w": W, "img_h": H}
+        return (data, _to_image(el.pad_batch(prevs)), _to_image([el.contact_sheet(prevs)]))
+
+
+class CraftLabElementsToSVG:
+    """Traces every element. Saves one layered SVG (elements in place) + optional one SVG/PNG per element."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "elements": ("CRAFTLAB_ELEMENTS",),
+            "filename_prefix": ("STRING", {"default": "craftlab/elements"}),
+            "width_mm": ("FLOAT", {"default": 200.0, "min": 1.0, "max": 3000.0, "step": 1.0,
+                                   "tooltip": "physical width of the WHOLE original image"}),
+            "engine": (["auto", "potrace", "vtracer", "opencv"], {"default": "auto"}),
+            "speckle_px": ("INT", {"default": 4, "min": 0, "max": 1000}),
+            "smoothness": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.334, "step": 0.01}),
+            "save_each_element": ("BOOLEAN", {"default": True}),
+        }}
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("svg",)
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = CAT + "/elements"
+
+    def run(self, elements, filename_prefix, width_mm, engine, speckle_px, smoothness, save_each_element):
+        from PIL import Image
+        from . import elements as el
+        els, W, H = elements["elements"], elements["img_w"], elements["img_h"]
+        bodies = [el.element_svg_body(e, engine, speckle_px, smoothness) for e in els]
+        svg = el.combined_svg(els, bodies, W, H, width_mm)
+        files = []
+        p, n, sub = _save_path(filename_prefix + "_all", "svg")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(svg)
+        files.append(os.path.join(sub, n))
+        if save_each_element:
+            for i, (e, b) in enumerate(zip(els, bodies)):
+                p, n, sub = _save_path(f"{filename_prefix}_{i + 1:02d}", "svg")
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(el.single_svg(e, b, W, width_mm))
+                files.append(os.path.join(sub, n))
+                p, n, sub = _save_path(f"{filename_prefix}_{i + 1:02d}_bitmap", "png")
+                dpi = e["scale"] * W / width_mm * 25.4
+                Image.fromarray(cv.to_u8(e["preview"])).save(p, dpi=(dpi, dpi))
+                files.append(os.path.join(sub, n))
+        print(f"[CraftLab] {len(els)} elements traced:", files)
+        return {"ui": {"text": files}, "result": (svg,)}
+
+
 NODE_CLASS_MAPPINGS = {
     "CraftLabAgentPrompt": CraftLabAgentPrompt,
     "CraftLabAgentParse": CraftLabAgentParse,
@@ -827,6 +1013,10 @@ NODE_CLASS_MAPPINGS = {
     "CraftLabDepthClean": CraftLabDepthClean,
     "CraftLabDepthPreview": CraftLabDepthPreview,
     "CraftLabSaveDepth": CraftLabSaveDepth,
+    "CraftLabFitSquare": CraftLabFitSquare,
+    "CraftLabMaskRefine": CraftLabMaskRefine,
+    "CraftLabElementsPrep": CraftLabElementsPrep,
+    "CraftLabElementsToSVG": CraftLabElementsToSVG,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -851,4 +1041,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "CraftLabDepthClean": "CraftLab Depth ▦ Clean",
     "CraftLabDepthPreview": "CraftLab Depth ▦ Preview (shaded + colour)",
     "CraftLabSaveDepth": "CraftLab Depth ▦ Save 16-bit PNG",
+    "CraftLabFitSquare": "CraftLab Elements ◈ Fit to Square (for SAM2)",
+    "CraftLabMaskRefine": "CraftLab Elements ◈ Refine Masks + Pick",
+    "CraftLabElementsPrep": "CraftLab Elements ◈ Prep for Vector",
+    "CraftLabElementsToSVG": "CraftLab Elements ◈ Trace + Save SVG",
 }
