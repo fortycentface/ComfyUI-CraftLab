@@ -323,16 +323,26 @@ def fit_curve(p, err, corner_deg):
 
 
 # ---------------------------------------------------------------------------- per-contour classification
+def _area_ok(shape_area: float, area: float, perimeter: float, tol: float) -> bool:
+    """The primitive must cover the same area as the region (a thin arc sliver is not a circle).
+    Allowed slack: the tolerance band along the outline, and at least 4 %."""
+    slack = max(0.04 * area, perimeter * tol)
+    return abs(shape_area - area) <= slack
+
+
 def classify(p, tol, opts) -> dict:
     area = abs(cv2.contourArea(p.astype(np.float32)))
+    per = float(np.linalg.norm(np.diff(np.vstack([p, p[:1]]), axis=0), axis=1).sum())
     allow = opts.get("allow", {"circle", "ellipse", "rect", "rounded_rect", "polygon"})
     snap = opts.get("snap_deg", 2.0)
     if "circle" in allow:
         s = fit_circle(p, tol)
-        if s:
+        if s and _area_ok(math.pi * s["r"] ** 2, area, per, tol):
             return s
     if "ellipse" in allow:
         s = fit_ellipse(p, tol, snap)
+        if s and not _area_ok(math.pi * s["rx"] * s["ry"], area, per, tol):
+            s = None
         if s:
             # nearly round ellipse -> circle
             if abs(s["rx"] - s["ry"]) <= tol and "circle" in allow:
@@ -340,7 +350,7 @@ def classify(p, tol, opts) -> dict:
             return s
     if "rect" in allow or "rounded_rect" in allow:
         s = fit_rect(p, tol, snap, area)
-        if s and (s["type"] in allow):
+        if s and (s["type"] in allow) and _area_ok(s["w"] * s["h"] - (4 - math.pi) * s["r"] ** 2, area, per, tol):
             return s
     if "polygon" in allow:
         s = fit_polygon(p, tol, opts.get("max_vertices", 12), snap)
