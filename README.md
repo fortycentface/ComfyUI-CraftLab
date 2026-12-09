@@ -24,9 +24,26 @@ After the one-time model downloads, nothing runs in the cloud.
 - **craftlab_challenge_coin.json** / **craftlab_challenge_coin_from_logo.json**: front + back challenge coins (see below).
 - **craftlab_depth_from_image.json** / **_from_text.json** / **_bas_relief_h3.json**: clean depth maps (see below).
 - **craftlab_sam3_elements_to_vector.json** / **craftlab_sam2_elements_to_vector.json**: pick elements, get vector-ready files (see below).
+- **craftlab_shape_trace.json**: Illustrator-style shape tracing (see below).
 
 Every finished file lands in `ComfyUI/output/craftlab/`.
 To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
+
+## Shape Trace, Illustrator-style (`craftlab_shape_trace`)
+
+This is a vectoriser that works like the **Shapes** option in Illustrator's Image Trace. It tests every region in order: **circle → ellipse → rectangle / rounded rectangle → straight-edged polygon**. When one fits within `tolerance_px`, the SVG gets a real `<circle>`, `<ellipse>`, `<rect rx>` or `<polygon>` (live, editable shapes in Illustrator or Inkscape). Anything else becomes smooth cubic Bézier curves with few anchors (Schneider curve fitting, with sharp corners detected and kept). Holes stay holes, as compound paths.
+
+- **Colour mode:** flat colours become one group per colour. The background is dropped, and anti-aliased edge colours are folded into their neighbours. `cutouts` makes shapes butt together (laser layers); `stacked` makes shapes overlap slightly so prints show no hairline gaps.
+- **Black & white:** everything darker than `threshold` becomes one ink layer.
+- **Shape map** preview: red = circle, orange = ellipse, blue = rect, teal = rounded rect, green = polygon, grey = curve (dots mark anchors). **Stats** counts the shapes and anchor points.
+- The same engine is available as `engine = shapes` in **Vectorize** and in the SAM workflows' **Trace + Save SVG**.
+
+Tuning:
+- More geometric: raise `tolerance_px` to 2–3.
+- Fewer anchors: raise `curve_error_px`.
+- Small images: set `upscale` to 2.
+- Nearly straight edges: raise `snap_angle_deg`.
+- Colours merging: raise `n_colors`.
 
 ## Pick elements → vector (`craftlab_sam3_elements_to_vector`, `craftlab_sam2_elements_to_vector`)
 

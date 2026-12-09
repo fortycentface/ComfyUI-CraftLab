@@ -256,6 +256,10 @@ def _trace_px(binary: np.ndarray, engine: str, speckle: int, smoothness: float, 
         svg = cv.vtracer.convert_raw_image_to_svg(buf.getvalue(), img_format="png", colormode="binary",
                                                   filter_speckle=int(speckle), mode="spline")
         return _inner_svg(svg).replace('fill="#000000"', f'fill="{fill}"')
+    if eng == "shapes":
+        from . import shapes as sh
+        items = sh.trace(binary.astype(np.uint8), tol=2.0, min_area=max(8, speckle), opts={})
+        return sh.items_to_svg_body(items, fill)
     d = cv._contours_to_path(binary.astype(np.uint8), 0.8, smooth=True)
     return f'<path d="{d}" fill="{fill}" fill-rule="evenodd"/>' if d else ""
 

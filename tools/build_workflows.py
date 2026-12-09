@@ -840,6 +840,62 @@ def build_sam3_elements():
     return g
 
 
+# ------------------------------------------------------------------ Illustrator-style shape trace
+NOTE_SHAPES = """# CraftLab - Shape Trace (like Illustrator's Image Trace "Shapes")
+
+Load a logo, icon, sticker design or flat illustration and press Run. Both tracers run side by side:
+
+- **Colour**: flat colours become layers (background ignored). `cutouts` = shapes butt together
+  (best for layered laser cuts), `stacked` = shapes overlap with no hairline gaps (best for print).
+- **Black & white**: everything darker than `threshold` becomes one ink layer (cut / engrave).
+
+Each region is tested in order: **circle → ellipse → rectangle / rounded rectangle → straight polygon**.
+If it fits within `tolerance_px`, the SVG gets a real `<circle>`, `<ellipse>`, `<rect rx>` or `<polygon>`
+(editable live shapes in Illustrator / Inkscape). Anything else becomes smooth cubic Bezier curves with
+few anchor points, with sharp corners kept sharp. Holes stay holes.
+
+The **shape map** shows what was detected (red circle, orange ellipse, blue rect, teal rounded rect,
+green polygon, grey curve, with dots marking the curve anchors). **Stats** counts shapes and anchors.
+
+Tuning: more geometric → raise `tolerance_px` (2-3). Fewer anchors → raise `curve_error_px`.
+Small or low-res images → `upscale` 2. Edges that should be straight → `snap_angle_deg` 3-5.
+Photos: run Remove Background first, or use the SAM workflows to pick elements
+(their Trace node also has `engine = shapes`).
+"""
+
+
+def build_shape_trace():
+    g = Graph()
+    g.add("MarkdownNote", (-620, -40), size=[480, 860], text=NOTE_SHAPES)
+    li = g.add("LoadImage", (-620, 880), size=[480, 500])
+    bg = g.add("CraftLabRemoveBackground", (-620, 1440), title="Optional: isolate subject (method none = off)",
+               size=[480, 260], method="none")
+    g.link(li, "IMAGE", bg, "image")
+    g.group("Your image", [li, bg], "#666")
+    rows = [("colour", 0, "craftlab/shapes_colour"), ("black_and_white", 1000, "craftlab/shapes_bw")]
+    for mode, y, prefix in rows:
+        st = g.add("CraftLabShapeTrace", (0, y), title=f"Shape Trace - {mode.replace('_', ' ')}",
+                   size=[400, 640], mode=mode)
+        sv = g.add("CraftLabSaveSVG", (0, y + 700), size=[400, 90], filename_prefix=prefix)
+        pv = g.add("PreviewImage", (450, y), title=f"{mode.replace('_', ' ')} result", size=[520, 460])
+        sm = g.add("PreviewImage", (1020, y), title="Shape map (what was detected)", size=[520, 460])
+        ss = g.add("PreviewAny", (450, y + 520), title="Shapes + anchor count", size=[520, 120])
+        g.link(bg, "image_on_white", st, "image")
+        g.link(bg, "mask", st, "mask")
+        g.link(st, "svg", sv, "svg")
+        g.link(st, "preview", pv, "images")
+        g.link(st, "shape_map", sm, "images")
+        g.link(st, "stats", ss, "source")
+        members = [st, sv, pv, sm, ss]
+        if mode == "colour":
+            cmp_ = g.add("ImageCompare", (1590, y), title="Original vs traced (drag the slider)", size=[460, 460])
+            g.link(li, "IMAGE", cmp_, "image_a")
+            g.link(st, "preview", cmp_, "image_b")
+            members.append(cmp_)
+        g.group(f"Shape Trace - {mode.replace('_', ' ')}", members, "#335" if mode == "colour" else "#444")
+    return g
+
+
 def validate(wf):
     ids = {n["id"]: n for n in wf["nodes"]}
     for lid, s, so, d, di, t in wf["links"]:
@@ -864,7 +920,8 @@ if __name__ == "__main__":
                      ("craftlab_depth_from_image", build_depth_image), ("craftlab_depth_from_text", build_depth_text),
                      ("craftlab_depth_bas_relief_h3", build_depth_bas_relief),
                      ("craftlab_sam2_elements_to_vector", build_sam2_elements),
-                     ("craftlab_sam3_elements_to_vector", build_sam3_elements)]:
+                     ("craftlab_sam3_elements_to_vector", build_sam3_elements),
+                     ("craftlab_shape_trace", build_shape_trace)]:
         wf = fn().to_json()
         validate(wf)
         p = os.path.join(OUT, name + ".json")

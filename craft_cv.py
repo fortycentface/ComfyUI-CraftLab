@@ -474,6 +474,10 @@ def trace_binary(binary: np.ndarray, width_mm: float, engine: str = "auto", turd
         svg = vtracer.convert_raw_image_to_svg(buf.getvalue(), img_format="png", colormode="binary",
                                                filter_speckle=int(turdsize), mode="spline")
         return _set_svg_physical_size(svg, w, h, width_mm)
+    if eng == "shapes":  # Illustrator-style: real circles / rects / polygons + smooth Beziers
+        from . import shapes as sh
+        items = sh.trace(binary.astype(np.uint8), tol=1.5, min_area=max(8, turdsize), opts={})
+        return _svg_wrap(sh.items_to_svg_body(items, fill), w, h, width_mm)
     # opencv fallback (always available)
     d = _contours_to_path(binary, epsilon_px, smooth=True)
     body = f'<path d="{d}" fill="{fill}" fill-rule="evenodd" stroke="none"/>'

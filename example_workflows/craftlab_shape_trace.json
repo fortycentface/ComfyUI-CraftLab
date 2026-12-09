@@ -1,0 +1,747 @@
+{
+ "id": "d43585d6-a3a7-4084-b12c-e368ad5d721d",
+ "revision": 0,
+ "last_node_id": 14,
+ "last_link_id": 15,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -620,
+    -40
+   ],
+   "size": [
+    480,
+    860
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "# CraftLab - Shape Trace (like Illustrator's Image Trace \"Shapes\")\n\nLoad a logo, icon, sticker design or flat illustration and press Run. Both tracers run side by side:\n\n- **Colour**: flat colours become layers (background ignored). `cutouts` = shapes butt together\n  (best for layered laser cuts), `stacked` = shapes overlap with no hairline gaps (best for print).\n- **Black & white**: everything darker than `threshold` becomes one ink layer (cut / engrave).\n\nEach region is tested in order: **circle → ellipse → rectangle / rounded rectangle → straight polygon**.\nIf it fits within `tolerance_px`, the SVG gets a real `<circle>`, `<ellipse>`, `<rect rx>` or `<polygon>`\n(editable live shapes in Illustrator / Inkscape). Anything else becomes smooth cubic Bezier curves with\nfew anchor points, with sharp corners kept sharp. Holes stay holes.\n\nThe **shape map** shows what was detected (red circle, orange ellipse, blue rect, teal rounded rect,\ngreen polygon, grey curve, with dots marking the curve anchors). **Stats** counts shapes and anchors.\n\nTuning: more geometric → raise `tolerance_px` (2-3). Fewer anchors → raise `curve_error_px`.\nSmall or low-res images → `upscale` 2. Edges that should be straight → `snap_angle_deg` 3-5.\nPhotos: run Remove Background first, or use the SAM workflows to pick elements\n(their Trace node also has `engine = shapes`).\n"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "LoadImage",
+   "pos": [
+    -620,
+    880
+   ],
+   "size": [
+    480,
+    500
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1,
+      8
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "your_photo.png",
+    "image"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "CraftLabRemoveBackground",
+   "pos": [
+    -620,
+    1440
+   ],
+   "size": [
+    480,
+    260
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image_on_white",
+     "name": "image_on_white",
+     "type": "IMAGE",
+     "links": [
+      2,
+      10
+     ]
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": [
+      3,
+      11
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabRemoveBackground"
+   },
+   "widgets_values": [
+    "none",
+    0.5,
+    0.08,
+    false,
+    200,
+    1,
+    false
+   ],
+   "title": "Optional: isolate subject (method none = off)"
+  },
+  {
+   "id": 4,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    400,
+    640
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 2
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 3,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      4
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      5,
+      9
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": [
+      6
+     ]
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      7
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "colour",
+    0.5,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    1,
+    100.0
+   ],
+   "title": "Shape Trace - colour"
+  },
+  {
+   "id": 5,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    0,
+    700
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 4
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/shapes_colour"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 6,
+   "type": "PreviewImage",
+   "pos": [
+    450,
+    0
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 5
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "colour result"
+  },
+  {
+   "id": 7,
+   "type": "PreviewImage",
+   "pos": [
+    1020,
+    0
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 6
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Shape map (what was detected)"
+  },
+  {
+   "id": 8,
+   "type": "PreviewAny",
+   "pos": [
+    450,
+    520
+   ],
+   "size": [
+    520,
+    120
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 7
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Shapes + anchor count"
+  },
+  {
+   "id": 9,
+   "type": "ImageCompare",
+   "pos": [
+    1590,
+    0
+   ],
+   "size": [
+    460,
+    460
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image_a",
+     "name": "image_a",
+     "type": "IMAGE",
+     "link": 8
+    },
+    {
+     "localized_name": "image_b",
+     "name": "image_b",
+     "type": "IMAGE",
+     "link": 9
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "ImageCompare"
+   },
+   "widgets_values": [],
+   "title": "Original vs traced (drag the slider)"
+  },
+  {
+   "id": 10,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    0,
+    1000
+   ],
+   "size": [
+    400,
+    640
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 10
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 11,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      12
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      13
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": [
+      14
+     ]
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      15
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "black_and_white",
+    0.5,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    1,
+    100.0
+   ],
+   "title": "Shape Trace - black and white"
+  },
+  {
+   "id": 11,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    0,
+    1700
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 12
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/shapes_bw"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 12,
+   "type": "PreviewImage",
+   "pos": [
+    450,
+    1000
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 13
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "black and white result"
+  },
+  {
+   "id": 13,
+   "type": "PreviewImage",
+   "pos": [
+    1020,
+    1000
+   ],
+   "size": [
+    520,
+    460
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 14
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Shape map (what was detected)"
+  },
+  {
+   "id": 14,
+   "type": "PreviewAny",
+   "pos": [
+    450,
+    1520
+   ],
+   "size": [
+    520,
+    120
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 15
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Shapes + anchor count"
+  }
+ ],
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   3,
+   1,
+   4,
+   1,
+   "MASK"
+  ],
+  [
+   4,
+   4,
+   0,
+   5,
+   0,
+   "STRING"
+  ],
+  [
+   5,
+   4,
+   1,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   4,
+   2,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   7,
+   4,
+   3,
+   8,
+   0,
+   "STRING"
+  ],
+  [
+   8,
+   2,
+   0,
+   9,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   4,
+   1,
+   9,
+   1,
+   "IMAGE"
+  ],
+  [
+   10,
+   3,
+   0,
+   10,
+   0,
+   "IMAGE"
+  ],
+  [
+   11,
+   3,
+   1,
+   10,
+   1,
+   "MASK"
+  ],
+  [
+   12,
+   10,
+   0,
+   11,
+   0,
+   "STRING"
+  ],
+  [
+   13,
+   10,
+   1,
+   12,
+   0,
+   "IMAGE"
+  ],
+  [
+   14,
+   10,
+   2,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   15,
+   10,
+   3,
+   14,
+   0,
+   "STRING"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Your image",
+   "bounding": [
+    -660,
+    800,
+    560,
+    940
+   ],
+   "color": "#666",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "Shape Trace - colour",
+   "bounding": [
+    -40,
+    -80,
+    2130,
+    910
+   ],
+   "color": "#335",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "Shape Trace - black and white",
+   "bounding": [
+    -40,
+    920,
+    1620,
+    910
+   ],
+   "color": "#444",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.45,
+   "offset": [
+    200,
+    300
+   ]
+  }
+ },
+ "version": 0.4
+}

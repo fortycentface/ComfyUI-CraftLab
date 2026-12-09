@@ -252,7 +252,8 @@ class CraftLabVectorize:
                     "width_mm": ("FLOAT", {"default": 100.0, "min": 1.0, "max": 2000.0, "step": 1.0}),
                     "kerf_mm": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 2.0, "step": 0.01,
                                           "tooltip": "laser beam width; parts are grown by half of it"}),
-                    "engine": (["auto", "potrace", "vtracer", "opencv"], {"default": "auto"}),
+                    "engine": (["auto", "shapes", "potrace", "vtracer", "opencv"], {"default": "auto",
+                               "tooltip": "shapes = Illustrator-style: real circles, rectangles, polygons"}),
                     "speckle_px": ("INT", {"default": 8, "min": 0, "max": 1000}),
                     "smoothness": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.334, "step": 0.01,
                                              "tooltip": "potrace alphamax (0 = sharp corners)"}),
@@ -954,7 +955,8 @@ class CraftLabElementsToSVG:
             "filename_prefix": ("STRING", {"default": "craftlab/elements"}),
             "width_mm": ("FLOAT", {"default": 200.0, "min": 1.0, "max": 3000.0, "step": 1.0,
                                    "tooltip": "physical width of the WHOLE original image"}),
-            "engine": (["auto", "potrace", "vtracer", "opencv"], {"default": "auto"}),
+            "engine": (["auto", "shapes", "potrace", "vtracer", "opencv"], {"default": "auto",
+                               "tooltip": "shapes = Illustrator-style: real circles, rectangles, polygons"}),
             "speckle_px": ("INT", {"default": 4, "min": 0, "max": 1000}),
             "smoothness": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.334, "step": 0.01}),
             "save_each_element": ("BOOLEAN", {"default": True}),
@@ -991,6 +993,79 @@ class CraftLabElementsToSVG:
         return {"ui": {"text": files}, "result": (svg,)}
 
 
+# ---------------------------------------------------------------- Illustrator-style shape tracing
+class CraftLabShapeTrace:
+    """Vectorises like Illustrator's Image Trace 'Shapes' option: real circles, ellipses, rectangles,
+    rounded rectangles and straight polygons where they fit; smooth low-anchor Beziers elsewhere."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "image": ("IMAGE",),
+                    "mode": (["colour", "black_and_white"], {"default": "colour"}),
+                    "threshold": ("FLOAT", {"default": 0.5, "min": 0.01, "max": 0.99, "step": 0.01,
+                                            "tooltip": "black_and_white: darker than this = ink"}),
+                    "n_colors": ("INT", {"default": 8, "min": 2, "max": 32,
+                                         "tooltip": "colour: palette size incl. background; raise it if colours merge"}),
+                    "colour_method": (["cutouts", "stacked"], {"default": "cutouts",
+                                      "tooltip": "cutouts: shapes butt together (laser layers); stacked: shapes "
+                                                 "overlap, no hairline gaps (print)"}),
+                    "ignore_background": ("BOOLEAN", {"default": True}),
+                    "tolerance_px": ("FLOAT", {"default": 1.5, "min": 0.3, "max": 10.0, "step": 0.1,
+                                               "tooltip": "how far an edge may stray from a perfect circle/rect/line"}),
+                    "detect_circles": ("BOOLEAN", {"default": True}),
+                    "detect_ellipses": ("BOOLEAN", {"default": True}),
+                    "detect_rectangles": ("BOOLEAN", {"default": True}),
+                    "detect_polygons": ("BOOLEAN", {"default": True}),
+                    "max_polygon_sides": ("INT", {"default": 12, "min": 3, "max": 64}),
+                    "snap_angle_deg": ("FLOAT", {"default": 2.0, "min": 0.0, "max": 10.0, "step": 0.5,
+                                                 "tooltip": "straighten edges within this many degrees of 0/45/90"}),
+                    "corner_angle_deg": ("FLOAT", {"default": 55.0, "min": 15.0, "max": 150.0, "step": 1.0,
+                                                   "tooltip": "curves: sharper turns than this stay corners"}),
+                    "curve_error_px": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.1,
+                                                 "tooltip": "curve fit tolerance; 0 = 1.2 x tolerance. Higher = fewer anchors"}),
+                    "min_area_px": ("INT", {"default": 40, "min": 0, "max": 100000}),
+                    "upscale": ("INT", {"default": 1, "min": 1, "max": 4,
+                                        "tooltip": "trace at 2-4x for small images (more accurate shapes)"}),
+                    "width_mm": ("FLOAT", {"default": 100.0, "min": 1.0, "max": 3000.0, "step": 1.0}),
+                },
+                "optional": {"mask": ("MASK",)}}
+
+    RETURN_TYPES = ("STRING", "IMAGE", "IMAGE", "STRING")
+    RETURN_NAMES = ("svg", "preview", "shape_map", "stats")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, mode, threshold, n_colors, colour_method, ignore_background, tolerance_px, detect_circles,
+            detect_ellipses, detect_rectangles, detect_polygons, max_polygon_sides, snap_angle_deg, corner_angle_deg,
+            curve_error_px, min_area_px, upscale, width_mm, mask=None):
+        import cv2
+        from . import shapes as sh
+        img = _imgs(image)[0]
+        m = _masks(mask, 1)[0]
+        k = int(upscale)
+        if k > 1:
+            img = np.clip(cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC), 0, 1)
+            if m is not None:
+                m = cv2.resize(m, None, fx=k, fy=k, interpolation=cv2.INTER_LINEAR)
+        allow = set()
+        if detect_circles:
+            allow.add("circle")
+        if detect_ellipses:
+            allow.add("ellipse")
+        if detect_rectangles:
+            allow |= {"rect", "rounded_rect"}
+        if detect_polygons:
+            allow.add("polygon")
+        tol = tolerance_px * k
+        opts = {"allow": allow, "snap_deg": snap_angle_deg, "corner_deg": corner_angle_deg,
+                "max_vertices": max_polygon_sides, "ignore_background": ignore_background,
+                "curve_error": (curve_error_px * k) if curve_error_px > 0 else tol * 1.2}
+        svg, prev, types, st = sh.shape_trace_image(img, mode, m, threshold, n_colors, colour_method, tol,
+                                                    min_area_px * k * k, opts, width_mm)
+        return (svg, _to_image([cv.to_f32(prev)]), _to_image([cv.to_f32(types)]), st)
+
+
 NODE_CLASS_MAPPINGS = {
     "CraftLabAgentPrompt": CraftLabAgentPrompt,
     "CraftLabAgentParse": CraftLabAgentParse,
@@ -1017,6 +1092,7 @@ NODE_CLASS_MAPPINGS = {
     "CraftLabMaskRefine": CraftLabMaskRefine,
     "CraftLabElementsPrep": CraftLabElementsPrep,
     "CraftLabElementsToSVG": CraftLabElementsToSVG,
+    "CraftLabShapeTrace": CraftLabShapeTrace,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -1045,4 +1121,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "CraftLabMaskRefine": "CraftLab Elements ◈ Refine Masks + Pick",
     "CraftLabElementsPrep": "CraftLab Elements ◈ Prep for Vector",
     "CraftLabElementsToSVG": "CraftLab Elements ◈ Trace + Save SVG",
+    "CraftLabShapeTrace": "CraftLab ⬟ Shape Trace (Illustrator-style)",
 }
