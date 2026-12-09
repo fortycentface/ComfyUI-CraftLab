@@ -22,9 +22,29 @@ After the one-time model downloads, nothing runs in the cloud.
 - **craftlab_photo_to_craft.json**: your photo → H3-Image edit (e.g. pet photo → line art) → everything.
 - **craftlab_cv_only.json**: no H3 and no LLM. Good for testing the pack, or for your own art.
 - **craftlab_challenge_coin.json** / **craftlab_challenge_coin_from_logo.json**: front + back challenge coins (see below).
+- **craftlab_depth_from_image.json** / **_from_text.json** / **_bas_relief_h3.json**: clean depth maps (see below).
 
 Every finished file lands in `ComfyUI/output/craftlab/`.
 To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
+
+## Clean depth maps (`craftlab_depth_from_image`, `craftlab_depth_from_text`, `craftlab_depth_bas_relief_h3`)
+
+Depth estimation uses ComfyUI's **built-in Depth Anything 3** nodes, with the `depth_anything_3_mono_large.safetensors` model (Apache-2.0) in `models/geometry_estimation/`. ComfyUI offers to download it when you open a workflow. CraftLab adds the cleanup:
+
+| Node | What it does |
+|---|---|
+| **Depth Fuse** | DA3 runs at 504 px (stable overall shape) and at 1512 px (fine detail but wobbly). Fuse aligns the two (it auto-flips if one is inverted) and keeps the low frequencies of the first and the high frequencies of the second. `blend` mode averages two estimates instead. |
+| **Depth Clean** | Makes the subject the white/near side, normalises with percentiles, removes speckles, then snaps depth edges to the photo with a guided filter. Optional: removes tilt, applies bas-relief compression (`relief_compress` + `detail_boost`), and sets the background to flat, a beveled fade, or keep. |
+| **Depth Preview** | Renders the depth as lit clay (the quickest way to judge quality), plus a false-colour view. |
+| **Save 16-bit PNG** | Saves 65,536 grey levels (no stair-stepping in reliefs), with optional DPI. White = near/high, black = deepest cut. |
+
+The three workflows:
+- **from image**: photo or artwork → depth.
+- **from text**: the agent (process `depth_subject`) asks H3-Image for a matte, clay-like sculpture on a plain background, which depth models read best → depth.
+- **bas-relief (H3)**: H3-Image also *paints* a bas-relief height map of your photo in edit mode. That map is fused as fine detail on top of the DA3 geometry, giving sculpted detail with correct overall shape.
+
+Each ends with a shaded preview, false colour, a photo-vs-depth slider, the 16-bit PNG, and an STL saver that starts bypassed (select it and press Ctrl+B to enable).
+For whole scenes rather than a single subject, set Remove Background `method` to `none`.
 
 ## Challenge coins (`craftlab_challenge_coin.json`, `craftlab_challenge_coin_from_logo.json`)
 

@@ -652,6 +652,159 @@ class CraftLabCoinJig:
         return {"ui": {"text": files}, "result": (_to_image([jp]), _to_image([small]), pos)}
 
 
+# ---------------------------------------------------------------- clean depth maps
+class CraftLabDepthFuse:
+    """Combine two depth estimates: stable low-res shape + crisp high-res (or AI-painted) detail."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "base": ("IMAGE", {"tooltip": "overall shape, e.g. Depth Anything 3 at 504 px"}),
+                    "detail": ("IMAGE", {"tooltip": "fine detail, e.g. DA3 at 1512 px or an H3-painted relief; "
+                                                    "output uses this resolution"}),
+                    "mode": (["detail_transfer", "blend"], {"default": "detail_transfer"}),
+                    "detail_sigma_pct": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1,
+                                                   "tooltip": "split between shape and detail, % of long side"}),
+                    "detail_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 4.0, "step": 0.05}),
+                    "blend_weight": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05,
+                                               "tooltip": "blend mode only: share of the detail map"}),
+                },
+                "optional": {"mask": ("MASK",)}}
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("depth",)
+    FUNCTION = "run"
+    CATEGORY = CAT + "/depth"
+
+    def run(self, base, detail, mode, detail_sigma_pct, detail_strength, blend_weight, mask=None):
+        from . import depth as dp
+        bs, ds = _imgs(base), _imgs(detail)
+        ms = _masks(mask, len(ds))
+        out = []
+        for i, d in enumerate(ds):
+            b = bs[min(i, len(bs) - 1)]
+            f = dp.fuse(dp.as_depth(b), dp.as_depth(d), mode, ms[i], detail_sigma_pct, detail_strength, blend_weight)
+            out.append(dp.robust_normalize(f, None, 0.1, 99.9))
+        return (_to_image(out),)
+
+
+class CraftLabDepthClean:
+    """Turns a raw depth estimate into a clean, relief-ready height map (white = near/high)."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "depth": ("IMAGE",),
+                    "orient": (["auto", "keep", "invert"], {"default": "auto",
+                               "tooltip": "auto: make the masked subject the near/white side"}),
+                    "low_pct": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 30.0, "step": 0.5}),
+                    "high_pct": ("FLOAT", {"default": 99.0, "min": 70.0, "max": 100.0, "step": 0.5}),
+                    "speckle_px": ("INT", {"default": 3, "min": 0, "max": 21, "step": 2,
+                                           "tooltip": "median filter size; 0 = off"}),
+                    "edge_snap_radius": ("INT", {"default": 8, "min": 0, "max": 64,
+                                                 "tooltip": "guided filter radius: aligns depth edges to the photo"}),
+                    "edge_snap_eps": ("FLOAT", {"default": 0.001, "min": 0.00001, "max": 0.1, "step": 0.0001}),
+                    "remove_tilt": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05,
+                                              "tooltip": "flatten a subject shot at an angle"}),
+                    "relief_compress": ("FLOAT", {"default": 1.0, "min": 0.05, "max": 1.0, "step": 0.05,
+                                                  "tooltip": "<1 squashes big depth jumps (bas-relief look)"}),
+                    "detail_boost": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 5.0, "step": 0.05}),
+                    "background": (["flat", "fade", "keep"], {"default": "flat"}),
+                    "background_level": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.01}),
+                    "falloff_px": ("INT", {"default": 12, "min": 0, "max": 400,
+                                           "tooltip": "fade mode: bevel width where the subject meets the background"}),
+                    "gamma": ("FLOAT", {"default": 1.0, "min": 0.2, "max": 4.0, "step": 0.05}),
+                },
+                "optional": {"guide": ("IMAGE", {"tooltip": "the original image (sets output size, edge snapping)"}),
+                             "mask": ("MASK", {"tooltip": "subject mask (Remove Background)"})}}
+
+    RETURN_TYPES = ("IMAGE", "MASK")
+    RETURN_NAMES = ("depth", "mask")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/depth"
+
+    def run(self, depth, orient, low_pct, high_pct, speckle_px, edge_snap_radius, edge_snap_eps, remove_tilt,
+            relief_compress, detail_boost, background, background_level, falloff_px, gamma, guide=None, mask=None):
+        from . import depth as dp
+        ds = _imgs(depth)
+        gs = _imgs(guide) if guide is not None else [None] * len(ds)
+        ms = _masks(mask, len(ds))
+        outs, masks = [], []
+        for i, d in enumerate(ds):
+            o, m = dp.clean(d, gs[min(i, len(gs) - 1)], ms[i], orient=orient, low_pct=low_pct, high_pct=high_pct,
+                            speckle_px=speckle_px, edge_radius=edge_snap_radius, edge_eps=edge_snap_eps,
+                            tilt=remove_tilt, compress=relief_compress, detail_boost=detail_boost,
+                            background=background, background_level=background_level, falloff_px=falloff_px,
+                            gamma=gamma)
+            outs.append(o)
+            masks.append(m)
+        return (_to_image(outs), _to_mask(masks))
+
+
+class CraftLabDepthPreview:
+    """Lit clay render + false-colour view of a height map, for judging quality at a glance."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "depth": ("IMAGE",),
+            "height_scale": ("FLOAT", {"default": 40.0, "min": 1.0, "max": 400.0, "step": 1.0}),
+            "light_angle": ("FLOAT", {"default": 135.0, "min": 0.0, "max": 360.0, "step": 5.0}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "IMAGE")
+    RETURN_NAMES = ("shaded", "colorized")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/depth"
+
+    def run(self, depth, height_scale, light_angle):
+        from . import depth as dp
+        ds = [dp.as_depth(d) for d in _imgs(depth)]
+        return (_to_image([dp.shaded(d, height_scale, light_angle) for d in ds]),
+                _to_image([dp.colorize(d) for d in ds]))
+
+
+class CraftLabSaveDepth:
+    """Saves a true 16-bit grayscale PNG (65,536 levels: no stair-steps in reliefs), optional DPI."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "depth": ("IMAGE",),
+            "filename_prefix": ("STRING", {"default": "craftlab/depth"}),
+            "bit_depth": (["16", "8"], {"default": "16"}),
+            "invert": ("BOOLEAN", {"default": False, "tooltip": "off: white = near/high (black = deepest cut)"}),
+            "width_mm": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 2000.0, "step": 1.0,
+                                   "tooltip": "embed DPI so it imports at this width; 0 = no DPI"}),
+        }}
+
+    RETURN_TYPES = ()
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = CAT + "/depth"
+
+    def run(self, depth, filename_prefix, bit_depth, invert, width_mm):
+        from PIL import Image
+        from . import depth as dp
+        files = []
+        for d in _imgs(depth):
+            g = dp.as_depth(d)
+            g = 1.0 - g if invert else g
+            h, w = g.shape
+            p, n, sub = _save_path(filename_prefix + f"_{bit_depth}bit", "png", w, h)
+            kw = {}
+            if width_mm > 0:
+                dpi = w / width_mm * 25.4
+                kw["dpi"] = (dpi, dpi)
+            if bit_depth == "16":
+                Image.fromarray((np.clip(g, 0, 1) * 65535 + 0.5).astype(np.uint16)).save(p, **kw)
+            else:
+                Image.fromarray(cv.to_u8(g), mode="L").save(p, **kw)
+            files.append(os.path.join(sub, n))
+        print("[CraftLab] depth saved:", files)
+        return {"ui": {"text": files}}
+
+
 NODE_CLASS_MAPPINGS = {
     "CraftLabAgentPrompt": CraftLabAgentPrompt,
     "CraftLabAgentParse": CraftLabAgentParse,
@@ -670,6 +823,10 @@ NODE_CLASS_MAPPINGS = {
     "CraftLabCoinDesign": CraftLabCoinDesign,
     "CraftLabCoinExport": CraftLabCoinExport,
     "CraftLabCoinJig": CraftLabCoinJig,
+    "CraftLabDepthFuse": CraftLabDepthFuse,
+    "CraftLabDepthClean": CraftLabDepthClean,
+    "CraftLabDepthPreview": CraftLabDepthPreview,
+    "CraftLabSaveDepth": CraftLabSaveDepth,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -690,4 +847,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "CraftLabCoinDesign": "CraftLab Coin ◉ Design",
     "CraftLabCoinExport": "CraftLab Coin ◉ Export (depth PNG + SVG)",
     "CraftLabCoinJig": "CraftLab Coin ◉ Jig + Batch Layout",
+    "CraftLabDepthFuse": "CraftLab Depth ▦ Fuse (shape + detail)",
+    "CraftLabDepthClean": "CraftLab Depth ▦ Clean",
+    "CraftLabDepthPreview": "CraftLab Depth ▦ Preview (shaded + colour)",
+    "CraftLabSaveDepth": "CraftLab Depth ▦ Save 16-bit PNG",
 }

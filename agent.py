@@ -95,6 +95,17 @@ PROCESSES = {
                   "Pure white background, compact shape that fits a circle."],
         "tips": "Coin Design style=patina, art_mode auto; blacken, then sand/polish the high points.",
     },
+    "depth_subject": {
+        "label": "Subject for a clean depth map",
+        "style": ("a single sculpted 3D figure of the subject, matte white clay material, soft even frontal studio "
+                  "lighting, whole subject visible and centred with margin, clear readable 3D form, plain light grey "
+                  "seamless background, no cast shadows, no reflections, no motion blur, sharp focus, no text"),
+        "rules": ["One subject with an unambiguous 3D shape; a depth model will read it.",
+                  "Matte, untextured material and even light: patterns and shadows confuse depth estimation.",
+                  "Plain seamless background so the subject separates cleanly.",
+                  "Frontal three-quarter view that shows depth, not a flat side profile."],
+        "tips": "Depth Clean: background fade, falloff ~12 px; Save 16-bit for relief engraving or STL.",
+    },
     "relief_3d": {
         "label": "Relief / 3D / crystal engraving",
         "style": ("smooth sculpted bas-relief of the subject, carved from a single block of white marble, soft "

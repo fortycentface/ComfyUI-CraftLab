@@ -75,6 +75,19 @@ CORE = {
     "PreviewAny": dict(sockets=[("source", "*", None, "source")], widgets=[], outputs=[]),
     "MaskToImage": dict(sockets=[("mask", "MASK", None, "mask")], widgets=[], outputs=[("IMAGE", "IMAGE")]),
     "MarkdownNote": dict(sockets=[], widgets=[("text", "STRING")], outputs=[]),
+    # native Depth Anything 3 (ComfyUI core); layout mirrors Comfy-Org's
+    # utility_depth_anything3_image_depth_estimation.json template
+    "LoadDA3Model": dict(sockets=[], widgets=[("model_name", "COMBO"), ("weight_dtype", "COMBO")],
+                         outputs=[("DA3_MODEL", "DA3_MODEL")]),
+    "DA3Inference": dict(sockets=[("da3_model", "DA3_MODEL", None, "da3_model"), ("image", "IMAGE", None, "image")],
+                         widgets=[("resolution", "INT"), ("resize_method", "COMBO"), ("mode", "COMBO")],
+                         outputs=[("da3_geometry", "DA3_GEOMETRY")]),
+    "DA3Render": dict(sockets=[("da3_geometry", "DA3_GEOMETRY", None, "da3_geometry")],
+                      widgets=[("output", "COMBO"), ("output.normalization", "COMBO"),
+                               ("output.apply_sky_clip", "BOOLEAN")],
+                      outputs=[("IMAGE", "IMAGE")]),
+    "ImageCompare": dict(sockets=[("image_a", "IMAGE", None, "image_a"), ("image_b", "IMAGE", None, "image_b")],
+                         widgets=[], outputs=[]),
 }
 CORE_DEFAULTS = {
     "UNETLoader": [H3_UNET, "default"],
@@ -87,7 +100,12 @@ CORE_DEFAULTS = {
     "LoadImage": ["your_photo.png", "image"],
     "SaveImage": ["craftlab/image"],
     "MarkdownNote": [""],
+    "LoadDA3Model": ["depth_anything_3_mono_large.safetensors", "default"],
+    "DA3Inference": [504, "upper_bound_resize", "mono"],
+    "DA3Render": ["depth", "v2_style", False],
 }
+DA3_URL = ("https://huggingface.co/Comfy-Org/Depth-Anything-3/resolve/main/geometry_estimation/"
+           "depth_anything_3_mono_large.safetensors")
 
 
 def craft_spec(cls):
@@ -506,6 +524,164 @@ def build_coin_logo():
     return g
 
 
+# ------------------------------------------------------------------ clean depth maps
+NOTE_DEPTH = """# CraftLab - clean depth maps
+
+1. **Isolate**: BiRefNet finds the subject. For whole scenes (landscapes, rooms) set `method = none`.
+2. **Depth Anything 3** (built into ComfyUI) runs twice: at 504 px for stable overall shape and at 1512 px
+   for fine detail. *Fuse* keeps the shape of the first and the detail of the second.
+3. **Clean**: makes the subject the white/near side, removes speckles, snaps depth edges to the photo
+   (guided filter), optionally flattens tilt and compresses depth for a bas-relief look,
+   and flattens or bevels the background.
+4. **Check + save**: shaded clay preview (the honest test), false colour, side-by-side slider,
+   **16-bit PNG** (white = near/high, black = deepest). STL save is bypassed: select it and press Ctrl+B.
+
+Model: `depth_anything_3_mono_large.safetensors` in `models/geometry_estimation/` (Apache-2.0).
+ComfyUI offers to download it when you open this workflow.
+
+Relief tips: `relief_compress` 0.3-0.6 + `detail_boost` 1.2-1.8 = classic bas-relief.
+`background = fade` + `falloff_px` gives a bevel instead of a cliff around the subject.
+"""
+
+H3_RELIEF_PROMPT = ("Transform Picture 1 into a grayscale depth map for a carved bas-relief of the main subject: "
+                    "nearest surfaces pure white, farthest surfaces of the subject dark grey, background pure black, "
+                    "smooth continuous shading that follows the 3D form, crisp outlines, keep every detail of the "
+                    "subject's shape, no lighting, no shadows, no highlights, no surface texture, no colour, no text, "
+                    "same framing as Picture 1.")
+
+
+def add_depth_pipeline(g, x, y, img_src, img_out="IMAGE", painted=None, prefix="craftlab/depth"):
+    """Isolate -> DA3 x2 -> fuse (-> fuse painted detail) -> clean -> previews + 16-bit save."""
+    bg = g.add("CraftLabRemoveBackground", (x, y), size=[380, 260])
+    mi = g.add("MaskToImage", (x, y + 320), size=[380, 60])
+    mp = g.add("PreviewImage", (x, y + 440), title="Subject mask", size=[380, 340])
+    g.link(img_src, img_out, bg, "image")
+    g.link(bg, "mask", mi, "mask")
+    g.link(mi, "IMAGE", mp, "images")
+    g.group("1 Isolate subject (method = none for whole scenes)", [bg, mi, mp], "#444")
+
+    dx = x + 480
+    lm = g.add("LoadDA3Model", (dx, y), size=[380, 110])
+    g.nodes[lm]["properties"]["models"] = [{"name": "depth_anything_3_mono_large.safetensors", "url": DA3_URL,
+                                             "directory": "geometry_estimation"}]
+    i_lo = g.add("DA3Inference", (dx, y + 170), title="DA3 @ 504 px (shape)", size=[380, 150])
+    r_lo = g.add("DA3Render", (dx, y + 380), title="Render depth (shape)", size=[380, 130])
+    i_hi = g.add("DA3Inference", (dx + 430, y + 170), title="DA3 @ 1512 px (detail)", size=[380, 150],
+                 resolution=1512)
+    r_hi = g.add("DA3Render", (dx + 430, y + 380), title="Render depth (detail)", size=[380, 130])
+    for i_, r_ in ((i_lo, r_lo), (i_hi, r_hi)):
+        g.link(lm, "DA3_MODEL", i_, "da3_model")
+        g.link(img_src, img_out, i_, "image")
+        g.link(i_, "da3_geometry", r_, "da3_geometry")
+    raw = g.add("PreviewImage", (dx + 430, y + 570), title="Raw DA3 detail (before cleanup)", size=[380, 340])
+    g.link(r_hi, "IMAGE", raw, "images")
+    g.group("2 Depth Anything 3 - two resolutions", [lm, i_lo, r_lo, i_hi, r_hi, raw], "#3b5b8a")
+
+    fx = dx + 910
+    fu = g.add("CraftLabDepthFuse", (fx, y), size=[380, 230])
+    g.link(r_lo, "IMAGE", fu, "base")
+    g.link(r_hi, "IMAGE", fu, "detail")
+    g.link(bg, "mask", fu, "mask")
+    last = fu
+    members = [fu]
+    if painted is not None:
+        fp = g.add("CraftLabDepthFuse", (fx, y + 290), title="Fuse H3-painted relief detail", size=[380, 230],
+                   detail_sigma_pct=2.0, detail_strength=1.0)
+        g.link(fu, "depth", fp, "base")
+        g.link(painted[0], painted[1], fp, "detail")
+        g.link(bg, "mask", fp, "mask")
+        last = fp
+        members.append(fp)
+    cy = y + (580 if painted is not None else 290)
+    cl = g.add("CraftLabDepthClean", (fx, cy), size=[380, 480], background="fade", falloff_px=12)
+    g.link(last, "depth", cl, "depth")
+    g.link(img_src, img_out, cl, "guide")
+    g.link(bg, "mask", cl, "mask")
+    members.append(cl)
+    g.group("3 Fuse + clean", members, "#2a6")
+
+    px = fx + 480
+    pv = g.add("CraftLabDepthPreview", (px, y), size=[380, 130])
+    sh = g.add("PreviewImage", (px, y + 190), title="Shaded clay preview", size=[420, 420])
+    co = g.add("PreviewImage", (px + 470, y + 190), title="False colour", size=[380, 420])
+    cmp_ = g.add("ImageCompare", (px + 470, y + 680), title="Photo vs depth (drag the slider)", size=[380, 420])
+    sv = g.add("CraftLabSaveDepth", (px, y + 680), size=[420, 200], filename_prefix=prefix)
+    stl = g.add("CraftLabSaveSTL", (px, y + 940), title="Save STL (bypassed - Ctrl+B to enable)",
+                size=[420, 230], filename_prefix=prefix + "_mesh")
+    g.nodes[stl]["mode"] = 4
+    g.link(cl, "depth", pv, "depth")
+    g.link(pv, "shaded", sh, "images")
+    g.link(pv, "colorized", co, "images")
+    g.link(img_src, img_out, cmp_, "image_a")
+    g.link(cl, "depth", cmp_, "image_b")
+    g.link(cl, "depth", sv, "depth")
+    g.link(cl, "depth", stl, "heightmap")
+    g.group("4 Check + save (16-bit PNG, STL)", [pv, sh, co, cmp_, sv, stl], "#456")
+
+
+def build_depth_image():
+    g = Graph()
+    g.add("MarkdownNote", (-620, -40), size=[460, 820], text=NOTE_DEPTH)
+    li = g.add("LoadImage", (-620, 840), size=[460, 480])
+    rz = g.add("CraftLabResize", (-620, 1380), size=[460, 110], megapixels=4.0)
+    g.link(li, "IMAGE", rz, "image")
+    g.group("Your image", [li, rz], "#666")
+    add_depth_pipeline(g, 0, 0, rz, prefix="craftlab/depth_image")
+    return g
+
+
+def build_depth_text():
+    g = Graph()
+    g.add("MarkdownNote", (-620, 0), size=[460, 820], text=NOTE_DEPTH.replace(
+        "1. **Isolate**", "0. **Generate**: the agent (process `depth_subject`) asks H3-Image for a matte "
+        "clay-like sculpture on a plain background, which is what depth models read best.\n1. **Isolate**"))
+    ps = add_agent(g, 0, 0, "generate", "a barn owl with spread wings perched on a pine branch",
+                   process="depth_subject", megapixels=4.0)
+    dec = add_generate(g, 0, 800, ps)
+    add_depth_pipeline(g, 0, 1500, dec, prefix="craftlab/depth_text")
+    return g
+
+
+def build_depth_bas_relief():
+    g = Graph()
+    g.add("MarkdownNote", (-620, -40), size=[460, 820], text=NOTE_DEPTH.replace(
+        "3. **Clean**", "2b. **H3-Image paints a bas-relief height map** of your photo (edit mode). It is fused "
+        "in as fine detail on top of the DA3 geometry: crisp, sculpted detail with correct overall shape. "
+        "Edit the instruction in the H3 Conditioning node.\n3. **Clean**"))
+    li = g.add("LoadImage", (-620, 840), size=[460, 480])
+    rz = g.add("CraftLabResize", (-620, 1380), size=[460, 110], megapixels=2.0)
+    g.link(li, "IMAGE", rz, "image")
+    g.group("Your image", [li, rz], "#666")
+    # H3-Image edit: photo -> painted relief height map
+    x, y = 0, 0
+    un = g.add("UNETLoader", (x, y), size=[360, 110])
+    te = g.add("CLIPLoader", (x, y + 150), title="Load H3 text encoder (Qwen3-VL)", size=[360, 130])
+    va = g.add("VAELoader", (x, y + 320), size=[360, 80])
+    cond = g.add("MiniMaxH3ImageConditioning", (x + 410, y), title="H3: paint a bas-relief height map",
+                 size=[400, 330])
+    g.nodes[cond]["widgets_values"] = [H3_RELIEF_PROMPT, 0, 0]
+    zo = g.add("ConditioningZeroOut", (x + 410, y + 390), size=[400, 60])
+    ks = g.add("KSampler", (x + 860, y), size=[340, 320])
+    dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
+    sv = g.add("SaveImage", (x + 1250, y), title="H3-painted relief", size=[400, 420],
+               filename_prefix="craftlab/depth_h3_painted")
+    g.link(te, "CLIP", cond, "clip")
+    g.link(va, "VAE", cond, "vae")
+    g.link(rz, "IMAGE", cond, "images.image_1")
+    g.link(cond, "positive", zo, "conditioning")
+    g.link(un, "MODEL", ks, "model")
+    g.link(cond, "positive", ks, "positive")
+    g.link(zo, "CONDITIONING", ks, "negative")
+    g.link(cond, "LATENT", ks, "latent_image")
+    g.link(ks, "LATENT", dec, "samples")
+    g.link(va, "VAE", dec, "vae")
+    g.link(dec, "IMAGE", sv, "images")
+    g.group("H3-Image edit: photo -> painted bas-relief (output size follows the photo)",
+            [un, te, va, cond, zo, ks, dec, sv], "#a1309b")
+    add_depth_pipeline(g, 0, 700, rz, painted=(dec, "IMAGE"), prefix="craftlab/depth_bas_relief")
+    return g
+
+
 def validate(wf):
     ids = {n["id"]: n for n in wf["nodes"]}
     for lid, s, so, d, di, t in wf["links"]:
@@ -526,7 +702,9 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     for name, fn in [("craftlab_text_to_craft", build_t2i), ("craftlab_photo_to_craft", build_edit),
                      ("craftlab_cv_only", build_cv), ("craftlab_challenge_coin", build_coin_t2i),
-                     ("craftlab_challenge_coin_from_logo", build_coin_logo)]:
+                     ("craftlab_challenge_coin_from_logo", build_coin_logo),
+                     ("craftlab_depth_from_image", build_depth_image), ("craftlab_depth_from_text", build_depth_text),
+                     ("craftlab_depth_bas_relief_h3", build_depth_bas_relief)]:
         wf = fn().to_json()
         validate(wf)
         p = os.path.join(OUT, name + ".json")

@@ -1,0 +1,1907 @@
+{
+ "id": "f417f170-d1a8-4c65-bf60-8343920ed0ae",
+ "revision": 0,
+ "last_node_id": 33,
+ "last_link_id": 44,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -620,
+    0
+   ],
+   "size": [
+    460,
+    820
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "# CraftLab - clean depth maps\n\n0. **Generate**: the agent (process `depth_subject`) asks H3-Image for a matte clay-like sculpture on a plain background, which is what depth models read best.\n1. **Isolate**: BiRefNet finds the subject. For whole scenes (landscapes, rooms) set `method = none`.\n2. **Depth Anything 3** (built into ComfyUI) runs twice: at 504 px for stable overall shape and at 1512 px\n   for fine detail. *Fuse* keeps the shape of the first and the detail of the second.\n3. **Clean**: makes the subject the white/near side, removes speckles, snaps depth edges to the photo\n   (guided filter), optionally flattens tilt and compresses depth for a bas-relief look,\n   and flattens or bevels the background.\n4. **Check + save**: shaded clay preview (the honest test), false colour, side-by-side slider,\n   **16-bit PNG** (white = near/high, black = deepest). STL save is bypassed: select it and press Ctrl+B.\n\nModel: `depth_anything_3_mono_large.safetensors` in `models/geometry_estimation/` (Apache-2.0).\nComfyUI offers to download it when you open this workflow.\n\nRelief tips: `relief_compress` 0.3-0.6 + `detail_boost` 1.2-1.8 = classic bas-relief.\n`background = fade` + `falloff_px` gives a bevel instead of a cliff around the subject.\n"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "CraftLabAgentPrompt",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    380,
+    300
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "system_prompt",
+     "name": "system_prompt",
+     "type": "STRING",
+     "links": [
+      2
+     ]
+    },
+    {
+     "localized_name": "task_prompt",
+     "name": "task_prompt",
+     "type": "STRING",
+     "links": [
+      3
+     ]
+    },
+    {
+     "localized_name": "brief",
+     "name": "brief",
+     "type": "STRING",
+     "links": [
+      4
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabAgentPrompt"
+   },
+   "widgets_values": [
+    "a barn owl with spread wings perched on a pine branch",
+    "depth_subject",
+    "basswood",
+    "generate"
+   ],
+   "title": "CraftLab ① Agent Brief"
+  },
+  {
+   "id": 3,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    360
+   ],
+   "size": [
+    380,
+    130
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      1
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader"
+   },
+   "widgets_values": [
+    "qwen3.5_9b_w4a8_gptq.safetensors",
+    "minimax",
+    "default"
+   ],
+   "title": "Load local LLM (craft agent)"
+  },
+  {
+   "id": 4,
+   "type": "TextGenerateV2",
+   "pos": [
+    430,
+    0
+   ],
+   "size": [
+    380,
+    130
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 1
+    },
+    {
+     "localized_name": "image1",
+     "name": "images.image1",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "video1",
+     "name": "videos.video1",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "audio1",
+     "name": "audios.audio1",
+     "type": "AUDIO",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "system_prompt",
+     "name": "system_prompt",
+     "type": "STRING",
+     "link": 2,
+     "shape": 7
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "generated_text",
+     "name": "generated_text",
+     "type": "STRING",
+     "links": [
+      5
+     ]
+    },
+    {
+     "localized_name": "thinking",
+     "name": "thinking",
+     "type": "STRING",
+     "links": [
+      6
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextGenerateV2"
+   },
+   "widgets_values": [
+    "",
+    8192,
+    "on",
+    1,
+    20,
+    0.95,
+    0,
+    1,
+    0,
+    0,
+    true,
+    true,
+    "auto"
+   ],
+   "title": "Craft agent (local Qwen) - collapsed, click the dot to expand"
+  },
+  {
+   "id": 5,
+   "type": "PreviewAny",
+   "pos": [
+    430,
+    180
+   ],
+   "size": [
+    380,
+    300
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 6
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Agent thinking (scroll)"
+  },
+  {
+   "id": 6,
+   "type": "CraftLabAgentParse",
+   "pos": [
+    860,
+    0
+   ],
+   "size": [
+    360,
+    200
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "brief",
+     "name": "brief",
+     "type": "STRING",
+     "link": 4
+    },
+    {
+     "localized_name": "agent_output",
+     "name": "agent_output",
+     "type": "STRING",
+     "link": 5,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      7,
+      11
+     ]
+    },
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "links": [
+      12
+     ]
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "links": [
+      13
+     ]
+    },
+    {
+     "localized_name": "tips",
+     "name": "tips",
+     "type": "STRING",
+     "links": [
+      8
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabAgentParse"
+   },
+   "widgets_values": [
+    true,
+    4.0,
+    "agent"
+   ],
+   "title": "CraftLab ① Agent → Prompt & Size"
+  },
+  {
+   "id": 7,
+   "type": "PreviewAny",
+   "pos": [
+    860,
+    260
+   ],
+   "size": [
+    360,
+    220
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 7
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Final prompt"
+  },
+  {
+   "id": 8,
+   "type": "PreviewAny",
+   "pos": [
+    860,
+    530
+   ],
+   "size": [
+    360,
+    120
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 8
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Agent production tips"
+  },
+  {
+   "id": 9,
+   "type": "UNETLoader",
+   "pos": [
+    0,
+    800
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      15
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "widgets_values": [
+    "minimax_h3_image_pruned_int8_convrot.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 10,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    950
+   ],
+   "size": [
+    360,
+    130
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      9
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader"
+   },
+   "widgets_values": [
+    "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+    "minimax",
+    "default"
+   ],
+   "title": "Load H3 text encoder (Qwen3-VL)"
+  },
+  {
+   "id": 11,
+   "type": "VAELoader",
+   "pos": [
+    0,
+    1120
+   ],
+   "size": [
+    360,
+    80
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      10,
+      20
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader"
+   },
+   "widgets_values": [
+    "minimax_h3_image_vae_fp16.safetensors"
+   ]
+  },
+  {
+   "id": 12,
+   "type": "MiniMaxH3ImageConditioning",
+   "pos": [
+    410,
+    800
+   ],
+   "size": [
+    360,
+    230
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 9
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 10,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_1",
+     "name": "images.image_1",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 11
+    },
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": 12
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": 13
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      14,
+      16
+     ]
+    },
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      18
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "MiniMaxH3ImageConditioning"
+   },
+   "widgets_values": [
+    "",
+    2048,
+    2048
+   ],
+   "title": "MiniMax H3-Image Conditioning"
+  },
+  {
+   "id": 13,
+   "type": "ConditioningZeroOut",
+   "pos": [
+    410,
+    1090
+   ],
+   "size": [
+    360,
+    60
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 14
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      17
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ConditioningZeroOut"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 14,
+   "type": "KSampler",
+   "pos": [
+    820,
+    800
+   ],
+   "size": [
+    340,
+    320
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 15
+    },
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 16
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 17
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 18
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      19
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler"
+   },
+   "widgets_values": [
+    42,
+    "randomize",
+    6,
+    1,
+    "euler",
+    "simple",
+    1
+   ]
+  },
+  {
+   "id": 15,
+   "type": "VAEDecode",
+   "pos": [
+    820,
+    1170
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 19
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 20
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      21,
+      22,
+      26,
+      29,
+      36,
+      41
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 16,
+   "type": "SaveImage",
+   "pos": [
+    1210,
+    800
+   ],
+   "size": [
+    420,
+    460
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 21
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/01_generated"
+   ]
+  },
+  {
+   "id": 17,
+   "type": "CraftLabRemoveBackground",
+   "pos": [
+    0,
+    1500
+   ],
+   "size": [
+    380,
+    260
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 22
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image_on_white",
+     "name": "image_on_white",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": [
+      23,
+      34,
+      37
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabRemoveBackground"
+   },
+   "widgets_values": [
+    "BiRefNet (MIT, best)",
+    0.5,
+    0.08,
+    false,
+    200,
+    1,
+    false
+   ],
+   "title": "CraftLab ③ Remove Background"
+  },
+  {
+   "id": 18,
+   "type": "MaskToImage",
+   "pos": [
+    0,
+    1820
+   ],
+   "size": [
+    380,
+    60
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 23
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      24
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "MaskToImage"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 19,
+   "type": "PreviewImage",
+   "pos": [
+    0,
+    1940
+   ],
+   "size": [
+    380,
+    340
+   ],
+   "flags": {},
+   "order": 23,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 24
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Subject mask"
+  },
+  {
+   "id": 20,
+   "type": "LoadDA3Model",
+   "pos": [
+    480,
+    1500
+   ],
+   "size": [
+    380,
+    110
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "DA3_MODEL",
+     "name": "DA3_MODEL",
+     "type": "DA3_MODEL",
+     "links": [
+      25,
+      28
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadDA3Model",
+    "models": [
+     {
+      "name": "depth_anything_3_mono_large.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Depth-Anything-3/resolve/main/geometry_estimation/depth_anything_3_mono_large.safetensors",
+      "directory": "geometry_estimation"
+     }
+    ]
+   },
+   "widgets_values": [
+    "depth_anything_3_mono_large.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 21,
+   "type": "DA3Inference",
+   "pos": [
+    480,
+    1670
+   ],
+   "size": [
+    380,
+    150
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "da3_model",
+     "name": "da3_model",
+     "type": "DA3_MODEL",
+     "link": 25
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 26
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "da3_geometry",
+     "name": "da3_geometry",
+     "type": "DA3_GEOMETRY",
+     "links": [
+      27
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "DA3Inference"
+   },
+   "widgets_values": [
+    504,
+    "upper_bound_resize",
+    "mono"
+   ],
+   "title": "DA3 @ 504 px (shape)"
+  },
+  {
+   "id": 22,
+   "type": "DA3Render",
+   "pos": [
+    480,
+    1880
+   ],
+   "size": [
+    380,
+    130
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "da3_geometry",
+     "name": "da3_geometry",
+     "type": "DA3_GEOMETRY",
+     "link": 27
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      32
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "DA3Render"
+   },
+   "widgets_values": [
+    "depth",
+    "v2_style",
+    false
+   ],
+   "title": "Render depth (shape)"
+  },
+  {
+   "id": 23,
+   "type": "DA3Inference",
+   "pos": [
+    910,
+    1670
+   ],
+   "size": [
+    380,
+    150
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "da3_model",
+     "name": "da3_model",
+     "type": "DA3_MODEL",
+     "link": 28
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 29
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "da3_geometry",
+     "name": "da3_geometry",
+     "type": "DA3_GEOMETRY",
+     "links": [
+      30
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "DA3Inference"
+   },
+   "widgets_values": [
+    1512,
+    "upper_bound_resize",
+    "mono"
+   ],
+   "title": "DA3 @ 1512 px (detail)"
+  },
+  {
+   "id": 24,
+   "type": "DA3Render",
+   "pos": [
+    910,
+    1880
+   ],
+   "size": [
+    380,
+    130
+   ],
+   "flags": {},
+   "order": 22,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "da3_geometry",
+     "name": "da3_geometry",
+     "type": "DA3_GEOMETRY",
+     "link": 30
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      31,
+      33
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "DA3Render"
+   },
+   "widgets_values": [
+    "depth",
+    "v2_style",
+    false
+   ],
+   "title": "Render depth (detail)"
+  },
+  {
+   "id": 25,
+   "type": "PreviewImage",
+   "pos": [
+    910,
+    2070
+   ],
+   "size": [
+    380,
+    340
+   ],
+   "flags": {},
+   "order": 24,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 31
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Raw DA3 detail (before cleanup)"
+  },
+  {
+   "id": 26,
+   "type": "CraftLabDepthFuse",
+   "pos": [
+    1390,
+    1500
+   ],
+   "size": [
+    380,
+    230
+   ],
+   "flags": {},
+   "order": 25,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "base",
+     "name": "base",
+     "type": "IMAGE",
+     "link": 32
+    },
+    {
+     "localized_name": "detail",
+     "name": "detail",
+     "type": "IMAGE",
+     "link": 33
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 34,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "links": [
+      35
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabDepthFuse"
+   },
+   "widgets_values": [
+    "detail_transfer",
+    1.0,
+    1.0,
+    0.5
+   ],
+   "title": "CraftLab Depth ▦ Fuse (shape + detail)"
+  },
+  {
+   "id": 27,
+   "type": "CraftLabDepthClean",
+   "pos": [
+    1390,
+    1790
+   ],
+   "size": [
+    380,
+    480
+   ],
+   "flags": {},
+   "order": 26,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "link": 35
+    },
+    {
+     "localized_name": "guide",
+     "name": "guide",
+     "type": "IMAGE",
+     "link": 36,
+     "shape": 7
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 37,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "links": [
+      38,
+      42,
+      43,
+      44
+     ]
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabDepthClean"
+   },
+   "widgets_values": [
+    "auto",
+    1.0,
+    99.0,
+    3,
+    8,
+    0.001,
+    0.0,
+    1.0,
+    1.0,
+    "fade",
+    0.0,
+    12,
+    1.0
+   ],
+   "title": "CraftLab Depth ▦ Clean"
+  },
+  {
+   "id": 28,
+   "type": "CraftLabDepthPreview",
+   "pos": [
+    1870,
+    1500
+   ],
+   "size": [
+    380,
+    130
+   ],
+   "flags": {},
+   "order": 27,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "link": 38
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "shaded",
+     "name": "shaded",
+     "type": "IMAGE",
+     "links": [
+      39
+     ]
+    },
+    {
+     "localized_name": "colorized",
+     "name": "colorized",
+     "type": "IMAGE",
+     "links": [
+      40
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabDepthPreview"
+   },
+   "widgets_values": [
+    40.0,
+    135.0
+   ],
+   "title": "CraftLab Depth ▦ Preview (shaded + colour)"
+  },
+  {
+   "id": 29,
+   "type": "PreviewImage",
+   "pos": [
+    1870,
+    1690
+   ],
+   "size": [
+    420,
+    420
+   ],
+   "flags": {},
+   "order": 31,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 39
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Shaded clay preview"
+  },
+  {
+   "id": 30,
+   "type": "PreviewImage",
+   "pos": [
+    2340,
+    1690
+   ],
+   "size": [
+    380,
+    420
+   ],
+   "flags": {},
+   "order": 32,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 40
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "False colour"
+  },
+  {
+   "id": 31,
+   "type": "ImageCompare",
+   "pos": [
+    2340,
+    2180
+   ],
+   "size": [
+    380,
+    420
+   ],
+   "flags": {},
+   "order": 28,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image_a",
+     "name": "image_a",
+     "type": "IMAGE",
+     "link": 41
+    },
+    {
+     "localized_name": "image_b",
+     "name": "image_b",
+     "type": "IMAGE",
+     "link": 42
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "ImageCompare"
+   },
+   "widgets_values": [],
+   "title": "Photo vs depth (drag the slider)"
+  },
+  {
+   "id": 32,
+   "type": "CraftLabSaveDepth",
+   "pos": [
+    1870,
+    2180
+   ],
+   "size": [
+    420,
+    200
+   ],
+   "flags": {},
+   "order": 29,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "depth",
+     "name": "depth",
+     "type": "IMAGE",
+     "link": 43
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveDepth"
+   },
+   "widgets_values": [
+    "craftlab/depth_text",
+    "16",
+    false,
+    0.0
+   ],
+   "title": "CraftLab Depth ▦ Save 16-bit PNG"
+  },
+  {
+   "id": 33,
+   "type": "CraftLabSaveSTL",
+   "pos": [
+    1870,
+    2440
+   ],
+   "size": [
+    420,
+    230
+   ],
+   "flags": {},
+   "order": 30,
+   "mode": 4,
+   "inputs": [
+    {
+     "localized_name": "heightmap",
+     "name": "heightmap",
+     "type": "IMAGE",
+     "link": 44
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSTL"
+   },
+   "widgets_values": [
+    "craftlab/depth_text_mesh",
+    100.0,
+    4.0,
+    2.0,
+    300
+   ],
+   "title": "Save STL (bypassed - Ctrl+B to enable)"
+  }
+ ],
+ "links": [
+  [
+   1,
+   3,
+   0,
+   4,
+   0,
+   "CLIP"
+  ],
+  [
+   2,
+   2,
+   0,
+   4,
+   4,
+   "STRING"
+  ],
+  [
+   3,
+   2,
+   1,
+   4,
+   5,
+   "STRING"
+  ],
+  [
+   4,
+   2,
+   2,
+   6,
+   0,
+   "STRING"
+  ],
+  [
+   5,
+   4,
+   0,
+   6,
+   1,
+   "STRING"
+  ],
+  [
+   6,
+   4,
+   1,
+   5,
+   0,
+   "STRING"
+  ],
+  [
+   7,
+   6,
+   0,
+   7,
+   0,
+   "STRING"
+  ],
+  [
+   8,
+   6,
+   3,
+   8,
+   0,
+   "STRING"
+  ],
+  [
+   9,
+   10,
+   0,
+   12,
+   0,
+   "CLIP"
+  ],
+  [
+   10,
+   11,
+   0,
+   12,
+   1,
+   "VAE"
+  ],
+  [
+   11,
+   6,
+   0,
+   12,
+   3,
+   "STRING"
+  ],
+  [
+   12,
+   6,
+   1,
+   12,
+   4,
+   "INT"
+  ],
+  [
+   13,
+   6,
+   2,
+   12,
+   5,
+   "INT"
+  ],
+  [
+   14,
+   12,
+   0,
+   13,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   15,
+   9,
+   0,
+   14,
+   0,
+   "MODEL"
+  ],
+  [
+   16,
+   12,
+   0,
+   14,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   17,
+   13,
+   0,
+   14,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   18,
+   12,
+   1,
+   14,
+   3,
+   "LATENT"
+  ],
+  [
+   19,
+   14,
+   0,
+   15,
+   0,
+   "LATENT"
+  ],
+  [
+   20,
+   11,
+   0,
+   15,
+   1,
+   "VAE"
+  ],
+  [
+   21,
+   15,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ],
+  [
+   22,
+   15,
+   0,
+   17,
+   0,
+   "IMAGE"
+  ],
+  [
+   23,
+   17,
+   1,
+   18,
+   0,
+   "MASK"
+  ],
+  [
+   24,
+   18,
+   0,
+   19,
+   0,
+   "IMAGE"
+  ],
+  [
+   25,
+   20,
+   0,
+   21,
+   0,
+   "DA3_MODEL"
+  ],
+  [
+   26,
+   15,
+   0,
+   21,
+   1,
+   "IMAGE"
+  ],
+  [
+   27,
+   21,
+   0,
+   22,
+   0,
+   "DA3_GEOMETRY"
+  ],
+  [
+   28,
+   20,
+   0,
+   23,
+   0,
+   "DA3_MODEL"
+  ],
+  [
+   29,
+   15,
+   0,
+   23,
+   1,
+   "IMAGE"
+  ],
+  [
+   30,
+   23,
+   0,
+   24,
+   0,
+   "DA3_GEOMETRY"
+  ],
+  [
+   31,
+   24,
+   0,
+   25,
+   0,
+   "IMAGE"
+  ],
+  [
+   32,
+   22,
+   0,
+   26,
+   0,
+   "IMAGE"
+  ],
+  [
+   33,
+   24,
+   0,
+   26,
+   1,
+   "IMAGE"
+  ],
+  [
+   34,
+   17,
+   1,
+   26,
+   2,
+   "MASK"
+  ],
+  [
+   35,
+   26,
+   0,
+   27,
+   0,
+   "IMAGE"
+  ],
+  [
+   36,
+   15,
+   0,
+   27,
+   1,
+   "IMAGE"
+  ],
+  [
+   37,
+   17,
+   1,
+   27,
+   2,
+   "MASK"
+  ],
+  [
+   38,
+   27,
+   0,
+   28,
+   0,
+   "IMAGE"
+  ],
+  [
+   39,
+   28,
+   0,
+   29,
+   0,
+   "IMAGE"
+  ],
+  [
+   40,
+   28,
+   1,
+   30,
+   0,
+   "IMAGE"
+  ],
+  [
+   41,
+   15,
+   0,
+   31,
+   0,
+   "IMAGE"
+  ],
+  [
+   42,
+   27,
+   0,
+   31,
+   1,
+   "IMAGE"
+  ],
+  [
+   43,
+   27,
+   0,
+   32,
+   0,
+   "IMAGE"
+  ],
+  [
+   44,
+   27,
+   0,
+   33,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "① Describe it - local craft agent",
+   "bounding": [
+    -40,
+    -80,
+    1300,
+    770
+   ],
+   "color": "#8A8",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "② Generate - MiniMax H3-Image (6 steps, cfg 1, euler/simple)",
+   "bounding": [
+    -40,
+    720,
+    1710,
+    580
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "1 Isolate subject (method = none for whole scenes)",
+   "bounding": [
+    -40,
+    1420,
+    460,
+    900
+   ],
+   "color": "#444",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "2 Depth Anything 3 - two resolutions",
+   "bounding": [
+    440,
+    1420,
+    890,
+    1030
+   ],
+   "color": "#3b5b8a",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 5,
+   "title": "3 Fuse + clean",
+   "bounding": [
+    1350,
+    1420,
+    460,
+    890
+   ],
+   "color": "#2a6",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 6,
+   "title": "4 Check + save (16-bit PNG, STL)",
+   "bounding": [
+    1830,
+    1420,
+    930,
+    1290
+   ],
+   "color": "#456",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.45,
+   "offset": [
+    200,
+    300
+   ]
+  }
+ },
+ "version": 0.4
+}
