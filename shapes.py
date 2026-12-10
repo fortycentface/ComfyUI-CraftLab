@@ -45,6 +45,24 @@ def _resample(pts: np.ndarray, step: float = 1.0) -> np.ndarray:
     return np.stack([np.interp(t, s, closed[:, 0]), np.interp(t, s, closed[:, 1])], 1)
 
 
+def _poly_area(p: np.ndarray) -> float:
+    x, y = p[:, 0], p[:, 1]
+    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+
+
+def _offset(p: np.ndarray, d: float, grow: bool) -> np.ndarray:
+    """Move a closed contour by d px along its normals: grow=True enlarges the enclosed area."""
+    if len(p) < 4 or d == 0:
+        return p
+    t = np.roll(p, -1, 0) - np.roll(p, 1, 0)
+    n = np.stack([t[:, 1], -t[:, 0]], 1)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    q = p + d * n
+    if (abs(_poly_area(q)) > abs(_poly_area(p))) != grow:
+        q = p - d * n
+    return q
+
+
 def region_contours(binary: np.ndarray, min_area: float, smooth_sigma: float = 1.0):
     """[(outer_pts, [hole_pts, ...]), ...] with sub-pixel smoothed points (x, y)."""
     b = (binary > 0).astype(np.uint8)
@@ -58,12 +76,15 @@ def region_contours(binary: np.ndarray, min_area: float, smooth_sigma: float = 1
             continue
         if cv2.contourArea(c) < min_area:
             continue
-        outer = _resample(_smooth_closed(c[:, 0, :].astype(np.float64) + 0.5, smooth_sigma))
+        # OpenCV contours run through the centres of the boundary pixels, half a pixel inside the real
+        # edge: push outlines out by 0.5 px (and holes in by 0.5 px) so strokes keep their true width.
+        outer = _offset(_resample(_smooth_closed(c[:, 0, :].astype(np.float64) + 0.5, smooth_sigma)), 0.5, True)
         holes = []
         j = hier[i][2]
         while j != -1:
-            if cv2.contourArea(cnts[j]) >= min_area * 0.25:
-                holes.append(_resample(_smooth_closed(cnts[j][:, 0, :].astype(np.float64) + 0.5, smooth_sigma)))
+            if cv2.contourArea(cnts[j]) >= max(1.5, min_area * 0.05):
+                hp = _resample(_smooth_closed(cnts[j][:, 0, :].astype(np.float64) + 0.5, smooth_sigma))
+                holes.append(_offset(hp, 0.5, False))
             j = hier[j][0]
         out.append((outer, holes))
     return out
@@ -333,6 +354,8 @@ def _area_ok(shape_area: float, area: float, perimeter: float, tol: float) -> bo
 def classify(p, tol, opts) -> dict:
     area = abs(cv2.contourArea(p.astype(np.float32)))
     per = float(np.linalg.norm(np.diff(np.vstack([p, p[:1]]), axis=0), axis=1).sum())
+    # tolerance relative to the shape's size: small glyphs (a "1", a dot) must not snap to ellipses
+    tol = min(tol, max(0.35, 0.045 * math.sqrt(max(area, 1.0))))
     allow = opts.get("allow", {"circle", "ellipse", "rect", "rounded_rect", "polygon"})
     snap = opts.get("snap_deg", 2.0)
     if "circle" in allow:
@@ -589,11 +612,19 @@ def shape_trace_image(img: np.ndarray, mode: str = "black_and_white", mask: np.n
         mask = None  # "no background removal" masks cover everything: treat as no mask
     if mode == "black_and_white":
         g = cv2.GaussianBlur(cv.gray_of(img), (0, 0), 1.0)  # stops noise near the threshold breaking shapes up
-        ink = g < threshold
+        if (opts or {}).get("adaptive", False):
+            # local threshold for photos / renders with uneven light: ink = darker than its neighbourhood
+            # (recesses, engraved lines), or simply very dark (enamel fields)
+            sig = max(H, W) * (opts.get("adaptive_size", 0.03))
+            local = cv2.GaussianBlur(g, (0, 0), sig)
+            ink = (g < local - opts.get("adaptive_offset", 0.04)) | (g < threshold * 0.5)
+        else:
+            ink = g < threshold
         if mask is not None:
             ink &= mask >= 0.5
         ink = cv.refine_mask(ink.astype(np.float32), 0.5, False, int(min_area), 0) >= 0.5   # drop specks
-        ink = ~(cv.refine_mask((~ink).astype(np.float32), 0.5, False, int(min_area), 0) >= 0.5)  # fill pinholes
+        # fill only true pinholes: small counters ("0", "8") and panel grids are real holes
+        ink = ~(cv.refine_mask((~ink).astype(np.float32), 0.5, False, max(2, int(min_area * 0.08)), 0) >= 0.5)
         items = trace(ink.astype(np.uint8), tol, min_area, opts)
         groups.append(items_to_svg_body(items, "#000000", "black"))
         prev_items.append((items, (0, 0, 0)))

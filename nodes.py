@@ -1005,6 +1005,10 @@ class CraftLabShapeTrace:
                     "mode": (["colour", "black_and_white"], {"default": "colour"}),
                     "threshold": ("FLOAT", {"default": 0.5, "min": 0.01, "max": 0.99, "step": 0.01,
                                             "tooltip": "black_and_white: darker than this = ink"}),
+                    "bw_threshold_mode": (["global", "adaptive"], {"default": "global",
+                                          "tooltip": "adaptive: for photos/renders with uneven light - ink = darker "
+                                                     "than its surroundings (or darker than threshold/2)"}),
+                    "adaptive_offset": ("FLOAT", {"default": 0.04, "min": 0.0, "max": 0.3, "step": 0.01}),
                     "n_colors": ("INT", {"default": 8, "min": 2, "max": 32,
                                          "tooltip": "colour: palette size incl. background; raise it if colours merge"}),
                     "colour_method": (["cutouts", "stacked"], {"default": "cutouts",
@@ -1036,7 +1040,8 @@ class CraftLabShapeTrace:
     FUNCTION = "run"
     CATEGORY = CAT
 
-    def run(self, image, mode, threshold, n_colors, colour_method, ignore_background, tolerance_px, detect_circles,
+    def run(self, image, mode, threshold, bw_threshold_mode, adaptive_offset, n_colors, colour_method,
+            ignore_background, tolerance_px, detect_circles,
             detect_ellipses, detect_rectangles, detect_polygons, max_polygon_sides, snap_angle_deg, corner_angle_deg,
             curve_error_px, min_area_px, upscale, width_mm, mask=None):
         import cv2
@@ -1060,7 +1065,8 @@ class CraftLabShapeTrace:
         tol = tolerance_px * k
         opts = {"allow": allow, "snap_deg": snap_angle_deg, "corner_deg": corner_angle_deg,
                 "max_vertices": max_polygon_sides, "ignore_background": ignore_background,
-                "curve_error": (curve_error_px * k) if curve_error_px > 0 else tol * 1.2}
+                "curve_error": (curve_error_px * k) if curve_error_px > 0 else tol * 1.2,
+                "adaptive": bw_threshold_mode == "adaptive", "adaptive_offset": adaptive_offset}
         svg, prev, types, st = sh.shape_trace_image(img, mode, m, threshold, n_colors, colour_method, tol,
                                                     min_area_px * k * k, opts, width_mm)
         return (svg, _to_image([cv.to_f32(prev)]), _to_image([cv.to_f32(types)]), st)

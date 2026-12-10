@@ -25,6 +25,7 @@ After the one-time model downloads, nothing runs in the cloud.
 - **craftlab_depth_from_image.json** / **_from_text.json** / **_bas_relief_h3.json**: clean depth maps (see below).
 - **craftlab_sam3_elements_to_vector.json** / **craftlab_sam2_elements_to_vector.json**: pick elements, get vector-ready files (see below).
 - **craftlab_shape_trace.json**: Illustrator-style shape tracing (see below).
+- **craftlab_concept_to_vector.json**: AI redraw + shape trace, for photos (see below).
 
 Every finished file lands in `ComfyUI/output/craftlab/`.
 To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
@@ -34,7 +35,7 @@ To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
 This is a vectoriser that works like the **Shapes** option in Illustrator's Image Trace. It tests every region in order: **circle → ellipse → rectangle / rounded rectangle → straight-edged polygon**. When one fits within `tolerance_px`, the SVG gets a real `<circle>`, `<ellipse>`, `<rect rx>` or `<polygon>` (live, editable shapes in Illustrator or Inkscape). Anything else becomes smooth cubic Bézier curves with few anchors (Schneider curve fitting, with sharp corners detected and kept). Holes stay holes, as compound paths.
 
 - **Colour mode:** flat colours become one group per colour. The background is dropped, and anti-aliased edge colours are folded into their neighbours. `cutouts` makes shapes butt together (laser layers); `stacked` makes shapes overlap slightly so prints show no hairline gaps.
-- **Black & white:** everything darker than `threshold` becomes one ink layer.
+- **Black & white:** everything darker than `threshold` becomes one ink layer. `bw_threshold_mode = adaptive` is for photos and renders with uneven light: ink is whatever is darker than its surroundings.
 - **Shape map** preview: red = circle, orange = ellipse, blue = rect, teal = rounded rect, green = polygon, grey = curve (dots mark anchors). **Stats** counts the shapes and anchor points.
 - The same engine is available as `engine = shapes` in **Vectorize** and in the SAM workflows' **Trace + Save SVG**.
 
@@ -44,6 +45,12 @@ Tuning:
 - Small images: set `upscale` to 2.
 - Nearly straight edges: raise `snap_angle_deg`.
 - Colours merging: raise `n_colors`.
+
+## Concept to Vector (`craftlab_concept_to_vector`)
+
+This follows the same idea as Illustrator's **Concept to Vector**: first an AI *redraws* the photo as clean flat art, then the redraw is traced. MiniMax H3-Image (edit mode) turns the photo into pure black-and-white line art with the same layout; then Shape Trace vectorises it at 2× (real circles, rectangles and polygons, smooth Béziers, small text and grids kept). A second row traces the original photo directly with the **adaptive** threshold (no AI), for comparison. Generative redraws vary, so try 2–3 seeds and keep the best.
+
+Tracing a shaded photo directly can never get Illustrator-clean results. The redraw step is what produces constant-width lines and legible small text. On already-clean art, Shape Trace matches Illustrator's own output closely (96% overlap in testing).
 
 ## Pick elements → vector (`craftlab_sam3_elements_to_vector`, `craftlab_sam2_elements_to_vector`)
 

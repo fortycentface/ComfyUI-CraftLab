@@ -896,6 +896,85 @@ def build_shape_trace():
     return g
 
 
+# ------------------------------------------------------------------ concept to vector (generative redraw + shape trace)
+REDRAW_PROMPT = ("Redraw Picture 1 as clean black and white vector line art for laser engraving: only pure black and "
+                 "pure white, no grey, no shading, no gradients, no texture, no metallic reflections. Keep every element "
+                 "of the design in the same position and size: all lines, shapes, symbols, small details and text. "
+                 "Crisp uniform line weights, perfectly round circles, straight lines kept straight, clean sharp edges, "
+                 "solid black fills where the original has dark recessed areas, white where it has raised metal. "
+                 "Flat graphic style, plain white background outside the design.")
+
+NOTE_C2V = """# CraftLab - Concept to Vector (photo → clean line art → shape-traced SVG)
+
+This works the way Illustrator's **Concept to Vector** does: first an AI *redraws* the image as clean flat art,
+then the art is traced. Tracing a shaded photo directly can never be that clean; redrawing is what makes
+crisp, constant-width lines, round circles and legible small text.
+
+1. **Redraw** - MiniMax H3-Image (edit mode) turns your photo into pure black & white line art, same layout.
+   Edit the instruction in the H3 node (e.g. "keep the lightning bolts solid white"). Output size follows the photo.
+   Run 2-3 seeds and keep the best one: generative redraws vary.
+2. **Shape Trace** - black & white, traced at 2x: real circles / rects / polygons + smooth Beziers,
+   small text and grids preserved.
+3. **For comparison** - the lower row traces the original photo directly (adaptive threshold, no AI).
+
+Files: `ComfyUI/output/craftlab/c2v_redraw_*.png` (the redraw) and `c2v_vector_*.svg`.
+Set `width_mm` on the Shape Trace node to your real size.
+"""
+
+
+def build_concept_to_vector():
+    g = Graph()
+    g.add("MarkdownNote", (-620, -40), size=[480, 760], text=NOTE_C2V)
+    li = g.add("LoadImage", (-620, 780), size=[480, 500])
+    rz = g.add("CraftLabResize", (-620, 1340), size=[480, 110], megapixels=2.0)
+    g.link(li, "IMAGE", rz, "image")
+    g.group("Your image", [li, rz], "#666")
+    x, y = 0, 0
+    un = g.add("UNETLoader", (x, y), size=[360, 110])
+    te = g.add("CLIPLoader", (x, y + 150), title="Load H3 text encoder (Qwen3-VL)", size=[360, 130])
+    va = g.add("VAELoader", (x, y + 320), size=[360, 80])
+    cond = g.add("MiniMaxH3ImageConditioning", (x + 410, y), title="H3: redraw as clean line art (edit me)",
+                 size=[420, 360])
+    g.nodes[cond]["widgets_values"] = [REDRAW_PROMPT, 0, 0]
+    zo = g.add("ConditioningZeroOut", (x + 410, y + 420), size=[420, 60])
+    ks = g.add("KSampler", (x + 880, y), size=[340, 320])
+    dec = g.add("VAEDecode", (x + 880, y + 370), size=[340, 60])
+    sv = g.add("SaveImage", (x + 1270, y), title="Redraw", size=[440, 460], filename_prefix="craftlab/c2v_redraw")
+    g.link(te, "CLIP", cond, "clip")
+    g.link(va, "VAE", cond, "vae")
+    g.link(rz, "IMAGE", cond, "images.image_1")
+    g.link(cond, "positive", zo, "conditioning")
+    g.link(un, "MODEL", ks, "model")
+    g.link(cond, "positive", ks, "positive")
+    g.link(zo, "CONDITIONING", ks, "negative")
+    g.link(cond, "LATENT", ks, "latent_image")
+    g.link(ks, "LATENT", dec, "samples")
+    g.link(va, "VAE", dec, "vae")
+    g.link(dec, "IMAGE", sv, "images")
+    g.group("1 Redraw with MiniMax H3-Image (like Concept to Vector)", [un, te, va, cond, zo, ks, dec, sv], "#a1309b")
+
+    rows = [("redraw", dec, 640, dict(mode="black_and_white", bw_threshold_mode="global", upscale=2),
+             "craftlab/c2v_vector", "2 Shape Trace the redraw (black & white, 2x)"),
+            ("photo", rz, 1560, dict(mode="black_and_white", bw_threshold_mode="adaptive", threshold=0.4, upscale=2),
+             "craftlab/c2v_direct", "3 For comparison: trace the photo directly (adaptive, no AI)")]
+    for name, src, yy, kw, prefix, title in rows:
+        st = g.add("CraftLabShapeTrace", (0, yy), size=[400, 760], **kw)
+        ssv = g.add("CraftLabSaveSVG", (0, yy + 810), size=[400, 90], filename_prefix=prefix)
+        pv = g.add("PreviewImage", (450, yy), title="Traced result", size=[460, 460])
+        sm = g.add("PreviewImage", (960, yy), title="Shape map", size=[460, 460])
+        ss = g.add("PreviewAny", (450, yy + 520), title="Shapes + anchors", size=[460, 120])
+        cmp_ = g.add("ImageCompare", (1470, yy), title="Before vs traced (slider)", size=[440, 460])
+        g.link(src, "IMAGE", st, "image")
+        g.link(st, "svg", ssv, "svg")
+        g.link(st, "preview", pv, "images")
+        g.link(st, "shape_map", sm, "images")
+        g.link(st, "stats", ss, "source")
+        g.link(src, "IMAGE", cmp_, "image_a")
+        g.link(st, "preview", cmp_, "image_b")
+        g.group(title, [st, ssv, pv, sm, ss, cmp_], "#335" if name == "redraw" else "#444")
+    return g
+
+
 def validate(wf):
     ids = {n["id"]: n for n in wf["nodes"]}
     for lid, s, so, d, di, t in wf["links"]:
@@ -921,7 +1000,8 @@ if __name__ == "__main__":
                      ("craftlab_depth_bas_relief_h3", build_depth_bas_relief),
                      ("craftlab_sam2_elements_to_vector", build_sam2_elements),
                      ("craftlab_sam3_elements_to_vector", build_sam3_elements),
-                     ("craftlab_shape_trace", build_shape_trace)]:
+                     ("craftlab_shape_trace", build_shape_trace),
+                     ("craftlab_concept_to_vector", build_concept_to_vector)]:
         wf = fn().to_json()
         validate(wf)
         p = os.path.join(OUT, name + ".json")

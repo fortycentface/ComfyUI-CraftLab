@@ -1,5 +1,5 @@
 {
- "id": "d43585d6-a3a7-4084-b12c-e368ad5d721d",
+ "id": "e8d11e58-ce15-48ae-97dd-f34d32142305",
  "revision": 0,
  "last_node_id": 14,
  "last_link_id": 15,
@@ -193,6 +193,8 @@
    "widgets_values": [
     "colour",
     0.5,
+    "global",
+    0.04,
     8,
     "cutouts",
     true,
@@ -433,6 +435,8 @@
    "widgets_values": [
     "black_and_white",
     0.5,
+    "global",
+    0.04,
     8,
     "cutouts",
     true,
