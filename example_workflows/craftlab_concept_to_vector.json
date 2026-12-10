@@ -1,5 +1,5 @@
 {
- "id": "bc6ecd6a-e64d-419d-96a3-82f202d6aa10",
+ "id": "6e9ce2d1-d985-40dc-9e9a-2f9cde860fdc",
  "revision": 0,
  "last_node_id": 23,
  "last_link_id": 26,
@@ -699,7 +699,7 @@
    "type": "CraftLabShapeTrace",
    "pos": [
     0,
-    1560
+    1720
    ],
    "size": [
     400,
@@ -789,7 +789,7 @@
    "type": "CraftLabSaveSVG",
    "pos": [
     0,
-    2370
+    2530
    ],
    "size": [
     400,
@@ -820,7 +820,7 @@
    "type": "PreviewImage",
    "pos": [
     450,
-    1560
+    1720
    ],
    "size": [
     460,
@@ -849,7 +849,7 @@
    "type": "PreviewImage",
    "pos": [
     960,
-    1560
+    1720
    ],
    "size": [
     460,
@@ -878,7 +878,7 @@
    "type": "PreviewAny",
    "pos": [
     450,
-    2080
+    2240
    ],
    "size": [
     460,
@@ -907,7 +907,7 @@
    "type": "ImageCompare",
    "pos": [
     1470,
-    1560
+    1720
    ],
    "size": [
     440,
@@ -1193,7 +1193,7 @@
    "title": "3 For comparison: trace the photo directly (adaptive, no AI)",
    "bounding": [
     -40,
-    1480,
+    1640,
     1990,
     1020
    ],

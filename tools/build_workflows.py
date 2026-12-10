@@ -955,7 +955,7 @@ def build_concept_to_vector():
 
     rows = [("redraw", dec, 640, dict(mode="black_and_white", bw_threshold_mode="global", upscale=2),
              "craftlab/c2v_vector", "2 Shape Trace the redraw (black & white, 2x)"),
-            ("photo", rz, 1560, dict(mode="black_and_white", bw_threshold_mode="adaptive", threshold=0.4, upscale=2),
+            ("photo", rz, 1720, dict(mode="black_and_white", bw_threshold_mode="adaptive", threshold=0.4, upscale=2),
              "craftlab/c2v_direct", "3 For comparison: trace the photo directly (adaptive, no AI)")]
     for name, src, yy, kw, prefix, title in rows:
         st = g.add("CraftLabShapeTrace", (0, yy), size=[400, 760], **kw)
