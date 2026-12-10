@@ -1,0 +1,1135 @@
+{
+ "id": "ad1f6a57-1cfa-48db-be41-9679ee85b0b7",
+ "revision": 0,
+ "last_node_id": 18,
+ "last_link_id": 23,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -620,
+    -40
+   ],
+   "size": [
+    480,
+    820
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "# CraftLab - find every element automatically, get one vector per element\n\n1. **Identify**: Qwen 3.5 (local vision LLM) looks at the image and lists its elements front-to-back,\n   e.g. *eye, spear, satellite, orbit lines, lightning bolt, binary text*. Read the list in\n   \"Elements found\". To add or replace entries, type them in **manual_elements** (one per line, or\n   `name: prompt`) and set `source` to `auto + manual` or `manual`.\n2. **Cut out**: SAM 3.1 runs **once per element** (ComfyUI list processing). Repeated objects are\n   split and numbered (satellite 1, satellite 2...). `overlap = listed_order` gives shared pixels to\n   the element listed first, so an eye in front of a spear is cut out of the spear.\n   Use `keep` (e.g. `1,3,5-7`) to drop elements, then run again; finished steps are cached.\n3. **Vectorise**: each element is shape-traced. Files: one SVG + PNG per element named after it\n   (`..._03_satellite_1.svg`) and one layered SVG with every element in place (`element_N_name` groups).\n\nThin line elements (orbit paths) depend on SAM 3: if one comes back empty, try another phrase in\nmanual_elements (\"curved lines\", \"ellipse lines\").\n"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "LoadImage",
+   "pos": [
+    -620,
+    820
+   ],
+   "size": [
+    480,
+    500
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "your_photo.png",
+    "image"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "CraftLabResize",
+   "pos": [
+    -620,
+    1380
+   ],
+   "size": [
+    480,
+    110
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      3,
+      11,
+      13,
+      19
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabResize"
+   },
+   "widgets_values": [
+    2.0,
+    32
+   ],
+   "title": "CraftLab Resize to Megapixels"
+  },
+  {
+   "id": 4,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    200
+   ],
+   "size": [
+    380,
+    130
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      2
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader"
+   },
+   "widgets_values": [
+    "qwen3.5_9b_w4a8_gptq.safetensors",
+    "minimax",
+    "default"
+   ],
+   "title": "Load Qwen 3.5 (vision LLM)"
+  },
+  {
+   "id": 5,
+   "type": "CraftLabElementBrief",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    380,
+    150
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "system_prompt",
+     "name": "system_prompt",
+     "type": "STRING",
+     "links": [
+      4
+     ]
+    },
+    {
+     "localized_name": "task_prompt",
+     "name": "task_prompt",
+     "type": "STRING",
+     "links": [
+      5
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementBrief"
+   },
+   "widgets_values": [
+    12,
+    ""
+   ],
+   "title": "CraftLab Elements ◈ Identify: Brief for the vision LLM"
+  },
+  {
+   "id": 6,
+   "type": "TextGenerateV2",
+   "pos": [
+    430,
+    0
+   ],
+   "size": [
+    380,
+    130
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 2
+    },
+    {
+     "localized_name": "image1",
+     "name": "images.image1",
+     "type": "IMAGE",
+     "link": 3,
+     "shape": 7
+    },
+    {
+     "localized_name": "video1",
+     "name": "videos.video1",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "audio1",
+     "name": "audios.audio1",
+     "type": "AUDIO",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "system_prompt",
+     "name": "system_prompt",
+     "type": "STRING",
+     "link": 4,
+     "shape": 7
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "generated_text",
+     "name": "generated_text",
+     "type": "STRING",
+     "links": [
+      6
+     ]
+    },
+    {
+     "localized_name": "thinking",
+     "name": "thinking",
+     "type": "STRING",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextGenerateV2"
+   },
+   "widgets_values": [
+    "",
+    8192,
+    "on",
+    1,
+    20,
+    0.95,
+    0,
+    1,
+    0,
+    0,
+    true,
+    true,
+    "auto"
+   ],
+   "title": "Qwen 3.5 looks at the image (collapsed)"
+  },
+  {
+   "id": 7,
+   "type": "CraftLabElementList",
+   "pos": [
+    430,
+    180
+   ],
+   "size": [
+    380,
+    260
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "agent_output",
+     "name": "agent_output",
+     "type": "STRING",
+     "link": 6,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "prompts",
+     "name": "prompts",
+     "type": "STRING",
+     "links": [
+      9
+     ]
+    },
+    {
+     "localized_name": "names",
+     "name": "names",
+     "type": "STRING",
+     "links": [
+      14
+     ]
+    },
+    {
+     "localized_name": "summary",
+     "name": "summary",
+     "type": "STRING",
+     "links": [
+      7
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementList"
+   },
+   "widgets_values": [
+    "auto",
+    "",
+    12
+   ],
+   "title": "CraftLab Elements ◈ Identify: Element List (runs once per element)"
+  },
+  {
+   "id": 8,
+   "type": "PreviewAny",
+   "pos": [
+    860,
+    0
+   ],
+   "size": [
+    420,
+    330
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 7
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Elements found (edit via manual_elements)"
+  },
+  {
+   "id": 9,
+   "type": "CheckpointLoaderSimple",
+   "pos": [
+    0,
+    480
+   ],
+   "size": [
+    380,
+    110
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      10
+     ]
+    },
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      8
+     ]
+    },
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CheckpointLoaderSimple",
+    "models": [
+     {
+      "name": "sam3.1_multiplex_fp16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors",
+      "directory": "checkpoints"
+     }
+    ]
+   },
+   "widgets_values": [
+    "sam3.1_multiplex_fp16.safetensors"
+   ],
+   "title": "Load SAM 3.1"
+  },
+  {
+   "id": 10,
+   "type": "CLIPTextEncode",
+   "pos": [
+    0,
+    640
+   ],
+   "size": [
+    380,
+    120
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 8
+    },
+    {
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "widget": {
+      "name": "text"
+     },
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      12
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "Element prompt (runs once per element)"
+  },
+  {
+   "id": 11,
+   "type": "SAM3_Detect",
+   "pos": [
+    430,
+    480
+   ],
+   "size": [
+    380,
+    200
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 10
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 11
+    },
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 12,
+     "shape": 7
+    },
+    {
+     "localized_name": "bboxes",
+     "name": "bboxes",
+     "type": "BOUNDING_BOX",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "positive_coords",
+     "name": "positive_coords",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "negative_coords",
+     "name": "negative_coords",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "links": [
+      15
+     ]
+    },
+    {
+     "localized_name": "bboxes",
+     "name": "bboxes",
+     "type": "BOUNDING_BOX",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SAM3_Detect"
+   },
+   "widgets_values": [
+    0.5,
+    2,
+    true
+   ],
+   "title": "SAM 3.1 Detect (runs once per element)"
+  },
+  {
+   "id": 12,
+   "type": "CraftLabElementsCollect",
+   "pos": [
+    430,
+    740
+   ],
+   "size": [
+    380,
+    330
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 13
+    },
+    {
+     "localized_name": "names",
+     "name": "names",
+     "type": "STRING",
+     "link": 14
+    },
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "link": 15
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "links": [
+      20
+     ]
+    },
+    {
+     "localized_name": "names",
+     "name": "names",
+     "type": "STRING",
+     "links": [
+      21
+     ]
+    },
+    {
+     "localized_name": "labelled_preview",
+     "name": "labelled_preview",
+     "type": "IMAGE",
+     "links": [
+      16
+     ]
+    },
+    {
+     "localized_name": "layers_sheet",
+     "name": "layers_sheet",
+     "type": "IMAGE",
+     "links": [
+      17
+     ]
+    },
+    {
+     "localized_name": "info",
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      18
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementsCollect"
+   },
+   "widgets_values": [
+    "listed_order",
+    300,
+    0.85,
+    4,
+    0,
+    "all"
+   ],
+   "title": "CraftLab Elements ◈ Collect + Label Elements"
+  },
+  {
+   "id": 13,
+   "type": "PreviewImage",
+   "pos": [
+    860,
+    480
+   ],
+   "size": [
+    520,
+    520
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 16
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Labelled elements (numbers for 'keep')"
+  },
+  {
+   "id": 14,
+   "type": "PreviewImage",
+   "pos": [
+    1430,
+    480
+   ],
+   "size": [
+    520,
+    520
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 17
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Layers: each element cut out"
+  },
+  {
+   "id": 15,
+   "type": "PreviewAny",
+   "pos": [
+    860,
+    1060
+   ],
+   "size": [
+    520,
+    160
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 18
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Element list"
+  },
+  {
+   "id": 16,
+   "type": "CraftLabElementsPrep",
+   "pos": [
+    0,
+    1360
+   ],
+   "size": [
+    400,
+    400
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 19
+    },
+    {
+     "localized_name": "masks",
+     "name": "masks",
+     "type": "MASK",
+     "link": 20
+    },
+    {
+     "localized_name": "names",
+     "name": "names",
+     "type": "STRING",
+     "link": 21,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "elements",
+     "name": "elements",
+     "type": "CRAFTLAB_ELEMENTS",
+     "links": [
+      22
+     ]
+    },
+    {
+     "localized_name": "element_bitmaps",
+     "name": "element_bitmaps",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "contact_sheet",
+     "name": "contact_sheet",
+     "type": "IMAGE",
+     "links": [
+      23
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementsPrep"
+   },
+   "widgets_values": [
+    "ink_lines",
+    "otsu",
+    0.5,
+    4,
+    2,
+    16,
+    30,
+    1,
+    0
+   ],
+   "title": "CraftLab Elements ◈ Prep for Vector"
+  },
+  {
+   "id": 17,
+   "type": "CraftLabElementsToSVG",
+   "pos": [
+    0,
+    1820
+   ],
+   "size": [
+    400,
+    280
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "elements",
+     "name": "elements",
+     "type": "CRAFTLAB_ELEMENTS",
+     "link": 22
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabElementsToSVG"
+   },
+   "widgets_values": [
+    "craftlab/elements_auto",
+    200.0,
+    "shapes",
+    4,
+    1.0,
+    true
+   ],
+   "title": "CraftLab Elements ◈ Trace + Save SVG"
+  },
+  {
+   "id": 18,
+   "type": "PreviewImage",
+   "pos": [
+    450,
+    1360
+   ],
+   "size": [
+    520,
+    520
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 23
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Vector-ready elements"
+  }
+ ],
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   4,
+   0,
+   6,
+   0,
+   "CLIP"
+  ],
+  [
+   3,
+   3,
+   0,
+   6,
+   1,
+   "IMAGE"
+  ],
+  [
+   4,
+   5,
+   0,
+   6,
+   4,
+   "STRING"
+  ],
+  [
+   5,
+   5,
+   1,
+   6,
+   5,
+   "STRING"
+  ],
+  [
+   6,
+   6,
+   0,
+   7,
+   0,
+   "STRING"
+  ],
+  [
+   7,
+   7,
+   2,
+   8,
+   0,
+   "STRING"
+  ],
+  [
+   8,
+   9,
+   1,
+   10,
+   0,
+   "CLIP"
+  ],
+  [
+   9,
+   7,
+   0,
+   10,
+   1,
+   "STRING"
+  ],
+  [
+   10,
+   9,
+   0,
+   11,
+   0,
+   "MODEL"
+  ],
+  [
+   11,
+   3,
+   0,
+   11,
+   1,
+   "IMAGE"
+  ],
+  [
+   12,
+   10,
+   0,
+   11,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   13,
+   3,
+   0,
+   12,
+   0,
+   "IMAGE"
+  ],
+  [
+   14,
+   7,
+   1,
+   12,
+   1,
+   "STRING"
+  ],
+  [
+   15,
+   11,
+   0,
+   12,
+   2,
+   "MASK"
+  ],
+  [
+   16,
+   12,
+   2,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   17,
+   12,
+   3,
+   14,
+   0,
+   "IMAGE"
+  ],
+  [
+   18,
+   12,
+   4,
+   15,
+   0,
+   "STRING"
+  ],
+  [
+   19,
+   3,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ],
+  [
+   20,
+   12,
+   0,
+   16,
+   1,
+   "MASK"
+  ],
+  [
+   21,
+   12,
+   1,
+   16,
+   2,
+   "STRING"
+  ],
+  [
+   22,
+   16,
+   0,
+   17,
+   0,
+   "CRAFTLAB_ELEMENTS"
+  ],
+  [
+   23,
+   16,
+   2,
+   18,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Your image",
+   "bounding": [
+    -660,
+    740,
+    560,
+    790
+   ],
+   "color": "#666",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "4 Identify the elements (Qwen 3.5 vision, local)",
+   "bounding": [
+    -40,
+    -80,
+    1360,
+    560
+   ],
+   "color": "#8A8",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "5 Cut out each element (SAM 3.1, one pass per element)",
+   "bounding": [
+    -40,
+    400,
+    2030,
+    860
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "6 Vectorise each element (Shape Trace) - one SVG per element + all in place",
+   "bounding": [
+    -40,
+    1280,
+    1050,
+    860
+   ],
+   "color": "#335",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.45,
+   "offset": [
+    200,
+    300
+   ]
+  }
+ },
+ "version": 0.4
+}

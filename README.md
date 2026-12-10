@@ -25,7 +25,8 @@ After the one-time model downloads, nothing runs in the cloud.
 - **craftlab_depth_from_image.json** / **_from_text.json** / **_bas_relief_h3.json**: clean depth maps (see below).
 - **craftlab_sam3_elements_to_vector.json** / **craftlab_sam2_elements_to_vector.json**: pick elements, get vector-ready files (see below).
 - **craftlab_shape_trace.json**: Illustrator-style shape tracing (see below).
-- **craftlab_concept_to_vector.json**: AI redraw + shape trace, for photos (see below).
+- **craftlab_concept_to_vector.json**: AI redraw + shape trace, for photos, plus every element separately (see below).
+- **craftlab_auto_elements_to_vector.json**: identify every element automatically, one vector per element (see below).
 
 Every finished file lands in `ComfyUI/output/craftlab/`.
 To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
@@ -45,6 +46,23 @@ Tuning:
 - Small images: set `upscale` to 2.
 - Nearly straight edges: raise `snap_angle_deg`.
 - Colours merging: raise `n_colors`.
+
+## Find every element automatically (`craftlab_auto_elements_to_vector`, and steps 4–6 of Concept to Vector)
+
+For each image you submit, the workflow works out what is in it and gives you each element as its own vector:
+
+1. **Identify:** Qwen 3.5, the local vision model, looks at the image and lists its elements from front to back as short phrases SAM understands (`eye`, `spear`, `satellite`, `orbit lines`, `lightning bolt`, `binary text`). You can add, override or replace entries in **Element List → manual_elements** (one per line, or `name: prompt`; set `source` to `auto + manual` or `manual`).
+2. **Cut out:** the element list is a ComfyUI *list*, so **SAM 3.1 runs once per element** with no loop nodes needed. **Collect + Label** then:
+   - numbers repeated objects (satellite 1, satellite 2);
+   - removes duplicates;
+   - snaps edges to the image;
+   - resolves overlaps with `overlap = listed_order`: an element listed in front owns the shared pixels, so the eye is cut out of the spear behind it.
+
+   It shows a labelled preview and a "layers" sheet of every element cut out. Use `keep` (`1,3,5-7`) to choose elements; finished steps are cached when you re-run.
+3. **Vectorise:** each element is shape-traced. You get one SVG and one PNG per element, named after it (`…_03_satellite_1.svg`), plus one layered SVG with all elements in place (`element_N_name` groups).
+
+In **Concept to Vector**, the elements are identified on your photo but cut out of the **redraw**, so every element comes out as clean line art.
+Thin line elements such as orbit paths depend on SAM 3. If one comes back empty, try another phrase in `manual_elements` ("curved lines", "ellipse outlines").
 
 ## Concept to Vector (`craftlab_concept_to_vector`)
 

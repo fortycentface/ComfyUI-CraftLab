@@ -917,6 +917,11 @@ crisp, constant-width lines, round circles and legible small text.
    small text and grids preserved.
 3. **For comparison** - the lower row traces the original photo directly (adaptive threshold, no AI).
 
+4-6. **Every element separately** - Qwen 3.5 looks at your photo and lists its elements (eye, spear,
+   satellites, orbit lines...), SAM 3.1 cuts each one out of the redraw (one pass per element), and each is
+   shape-traced: `c2v_element_03_satellite_1.svg` etc., plus one layered SVG with all of them in place.
+   Edit / add elements in *Element List* (`manual_elements`); drop some with `keep` in *Collect + Label*.
+
 Files: `ComfyUI/output/craftlab/c2v_redraw_*.png` (the redraw) and `c2v_vector_*.svg`.
 Set `width_mm` on the Shape Trace node to your real size.
 """
@@ -972,6 +977,89 @@ def build_concept_to_vector():
         g.link(src, "IMAGE", cmp_, "image_a")
         g.link(st, "preview", cmp_, "image_b")
         g.group(title, [st, ssv, pv, sm, ss, cmp_], "#335" if name == "redraw" else "#444")
+    # 4-6: identify each element in the photo, cut it out of the REDRAW, vectorise it separately
+    add_identify_and_extract(g, 0, 2760, (rz, "IMAGE"), (dec, "IMAGE"), "craftlab/c2v_element")
+    return g
+
+
+# ------------------------------------------------------------------ identify + extract every element
+def add_identify_and_extract(g, x, y, look_src, seg_src, prefix, prep_mode="ink_lines", hint=""):
+    """Qwen 3.5 lists the elements -> SAM 3.1 runs once per element -> collect -> vector per element."""
+    pe = g.add("CLIPLoader", (x, y + 200), title="Load Qwen 3.5 (vision LLM)", size=[380, 130], clip_name=PE_LLM)
+    br = g.add("CraftLabElementBrief", (x, y), size=[380, 150], hint=hint)
+    tg = g.add("TextGenerateV2", (x + 430, y), title="Qwen 3.5 looks at the image (collapsed)", size=[380, 130])
+    g.nodes[tg]["flags"] = {"collapsed": True}
+    lst = g.add("CraftLabElementList", (x + 430, y + 180), size=[380, 260])
+    sm = g.add("PreviewAny", (x + 860, y), title="Elements found (edit via manual_elements)", size=[420, 330])
+    g.link(pe, "CLIP", tg, "clip")
+    g.link(look_src[0], look_src[1], tg, "images.image1")
+    g.link(br, "system_prompt", tg, "system_prompt")
+    g.link(br, "task_prompt", tg, "prompt")
+    g.link(tg, "generated_text", lst, "agent_output")
+    g.link(lst, "summary", sm, "source")
+    g.group("4 Identify the elements (Qwen 3.5 vision, local)", [pe, br, tg, lst, sm], "#8A8")
+
+    y2 = y + 480
+    ck = g.add("CheckpointLoaderSimple", (x, y2), title="Load SAM 3.1", size=[380, 110])
+    g.nodes[ck]["properties"]["models"] = [{"name": "sam3.1_multiplex_fp16.safetensors", "url": SAM3_URL,
+                                             "directory": "checkpoints"}]
+    te = g.add("CLIPTextEncode", (x, y2 + 160), title="Element prompt (runs once per element)", size=[380, 120])
+    dt = g.add("SAM3_Detect", (x + 430, y2), title="SAM 3.1 Detect (runs once per element)", size=[380, 200])
+    co = g.add("CraftLabElementsCollect", (x + 430, y2 + 260), size=[380, 330])
+    lp = g.add("PreviewImage", (x + 860, y2), title="Labelled elements (numbers for 'keep')", size=[520, 520])
+    ls = g.add("PreviewImage", (x + 1430, y2), title="Layers: each element cut out", size=[520, 520])
+    inf = g.add("PreviewAny", (x + 860, y2 + 580), title="Element list", size=[520, 160])
+    g.link(ck, "CLIP", te, "clip")
+    g.link(lst, "prompts", te, "text")
+    g.link(ck, "MODEL", dt, "model")
+    g.link(seg_src[0], seg_src[1], dt, "image")
+    g.link(te, "CONDITIONING", dt, "conditioning")
+    g.link(seg_src[0], seg_src[1], co, "image")
+    g.link(lst, "names", co, "names")
+    g.link(dt, "masks", co, "masks")
+    g.link(co, "labelled_preview", lp, "images")
+    g.link(co, "layers_sheet", ls, "images")
+    g.link(co, "info", inf, "source")
+    g.group("5 Cut out each element (SAM 3.1, one pass per element)", [ck, te, dt, co, lp, ls, inf], "#a1309b")
+
+    y3 = y2 + 880
+    pr = g.add("CraftLabElementsPrep", (x, y3), size=[400, 400], mode=prep_mode)
+    sv = g.add("CraftLabElementsToSVG", (x, y3 + 460), size=[400, 280], engine="shapes", filename_prefix=prefix)
+    cs = g.add("PreviewImage", (x + 450, y3), title="Vector-ready elements", size=[520, 520])
+    g.link(seg_src[0], seg_src[1], pr, "image")
+    g.link(co, "masks", pr, "masks")
+    g.link(co, "names", pr, "names")
+    g.link(pr, "elements", sv, "elements")
+    g.link(pr, "contact_sheet", cs, "images")
+    g.group("6 Vectorise each element (Shape Trace) - one SVG per element + all in place", [pr, sv, cs], "#335")
+
+
+NOTE_AUTO = """# CraftLab - find every element automatically, get one vector per element
+
+1. **Identify**: Qwen 3.5 (local vision LLM) looks at the image and lists its elements front-to-back,
+   e.g. *eye, spear, satellite, orbit lines, lightning bolt, binary text*. Read the list in
+   "Elements found". To add or replace entries, type them in **manual_elements** (one per line, or
+   `name: prompt`) and set `source` to `auto + manual` or `manual`.
+2. **Cut out**: SAM 3.1 runs **once per element** (ComfyUI list processing). Repeated objects are
+   split and numbered (satellite 1, satellite 2...). `overlap = listed_order` gives shared pixels to
+   the element listed first, so an eye in front of a spear is cut out of the spear.
+   Use `keep` (e.g. `1,3,5-7`) to drop elements, then run again; finished steps are cached.
+3. **Vectorise**: each element is shape-traced. Files: one SVG + PNG per element named after it
+   (`..._03_satellite_1.svg`) and one layered SVG with every element in place (`element_N_name` groups).
+
+Thin line elements (orbit paths) depend on SAM 3: if one comes back empty, try another phrase in
+manual_elements ("curved lines", "ellipse lines").
+"""
+
+
+def build_auto_elements():
+    g = Graph()
+    g.add("MarkdownNote", (-620, -40), size=[480, 820], text=NOTE_AUTO)
+    li = g.add("LoadImage", (-620, 820), size=[480, 500])
+    rz = g.add("CraftLabResize", (-620, 1380), size=[480, 110], megapixels=2.0)
+    g.link(li, "IMAGE", rz, "image")
+    g.group("Your image", [li, rz], "#666")
+    add_identify_and_extract(g, 0, 0, (rz, "IMAGE"), (rz, "IMAGE"), "craftlab/elements_auto")
     return g
 
 
@@ -1001,7 +1089,8 @@ if __name__ == "__main__":
                      ("craftlab_sam2_elements_to_vector", build_sam2_elements),
                      ("craftlab_sam3_elements_to_vector", build_sam3_elements),
                      ("craftlab_shape_trace", build_shape_trace),
-                     ("craftlab_concept_to_vector", build_concept_to_vector)]:
+                     ("craftlab_concept_to_vector", build_concept_to_vector),
+                     ("craftlab_auto_elements_to_vector", build_auto_elements)]:
         wf = fn().to_json()
         validate(wf)
         p = os.path.join(OUT, name + ".json")

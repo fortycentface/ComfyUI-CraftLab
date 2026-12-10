@@ -919,7 +919,9 @@ class CraftLabElementsPrep:
                     "despeckle_px": ("INT", {"default": 30, "min": 0, "max": 100000}),
                     "close_gaps_px": ("INT", {"default": 1, "min": 0, "max": 10}),
                     "color_seed": ("INT", {"default": 0, "min": 0, "max": 99999}),
-                }}
+                },
+                "optional": {"names": ("STRING", {"forceInput": True,
+                                                  "tooltip": "one name per line (from Collect + Label)"})}}
 
     RETURN_TYPES = ("CRAFTLAB_ELEMENTS", "IMAGE", "IMAGE")
     RETURN_NAMES = ("elements", "element_bitmaps", "contact_sheet")
@@ -927,18 +929,20 @@ class CraftLabElementsPrep:
     CATEGORY = CAT + "/elements"
 
     def run(self, image, masks, mode, ink_method, threshold, n_colors, supersample, pad_px, despeckle_px,
-            close_gaps_px, color_seed):
+            close_gaps_px, color_seed, names=None):
         from . import elements as el
         img = _imgs(image)[0]
         H, W = img.shape[:2]
         ms = [m for m in masks.detach().cpu().float().numpy().reshape(-1, *masks.shape[-2:])]
+        name_list = [n for n in (names or "").splitlines() if n.strip()]
         els = []
-        for m in ms:
+        for i, m in enumerate(ms):
             if m.shape != (H, W):
                 m = el.unfit_mask(m, None, (H, W))
             e = el.prep_element(img, m, mode, pad_px, supersample, ink_method, threshold, n_colors, despeckle_px,
                                 close_gaps_px, color_seed)
             if e is not None:
+                e["name"] = name_list[i] if i < len(name_list) else f"element {i + 1}"
                 els.append(e)
         prevs = [e["preview"] for e in els] or [np.ones((64, 64, 3), np.float32)]
         data = {"elements": els, "img_w": W, "img_h": H}
@@ -981,11 +985,12 @@ class CraftLabElementsToSVG:
         files.append(os.path.join(sub, n))
         if save_each_element:
             for i, (e, b) in enumerate(zip(els, bodies)):
-                p, n, sub = _save_path(f"{filename_prefix}_{i + 1:02d}", "svg")
+                tag = f"{i + 1:02d}_{el._slug(e.get('name', ''))}" if e.get("name") else f"{i + 1:02d}"
+                p, n, sub = _save_path(f"{filename_prefix}_{tag}", "svg")
                 with open(p, "w", encoding="utf-8") as f:
                     f.write(el.single_svg(e, b, W, width_mm))
                 files.append(os.path.join(sub, n))
-                p, n, sub = _save_path(f"{filename_prefix}_{i + 1:02d}_bitmap", "png")
+                p, n, sub = _save_path(f"{filename_prefix}_{tag}_bitmap", "png")
                 dpi = e["scale"] * W / width_mm * 25.4
                 Image.fromarray(cv.to_u8(e["preview"])).save(p, dpi=(dpi, dpi))
                 files.append(os.path.join(sub, n))
@@ -1072,6 +1077,109 @@ class CraftLabShapeTrace:
         return (svg, _to_image([cv.to_f32(prev)]), _to_image([cv.to_f32(types)]), st)
 
 
+# ---------------------------------------------------------------- automatic element identification
+class CraftLabElementBrief:
+    """Instructions for the local vision LLM (Qwen 3.5 via TextGenerateV2): list the image's elements."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "max_elements": ("INT", {"default": 12, "min": 1, "max": 40}),
+            "hint": ("STRING", {"multiline": True, "default": "",
+                                "tooltip": "optional context, e.g. 'challenge coin design, keep the rim text separate'"}),
+        }}
+
+    RETURN_TYPES = ("STRING", "STRING")
+    RETURN_NAMES = ("system_prompt", "task_prompt")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/elements"
+
+    def run(self, max_elements, hint):
+        from . import elements as el
+        return el.identify_prompts(max_elements, hint)
+
+
+class CraftLabElementList:
+    """Turns the LLM's answer (and/or your own list) into one text prompt per element.
+    The outputs are ComfyUI LISTS: everything wired after them runs once per element."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+                    "source": (["auto", "auto + manual", "manual"], {"default": "auto",
+                               "tooltip": "manual = skip the LLM and use only your list"}),
+                    "manual_elements": ("STRING", {"multiline": True, "default": "",
+                                                   "tooltip": "one per line: 'satellite' or 'name: prompt'"}),
+                    "max_elements": ("INT", {"default": 12, "min": 1, "max": 40}),
+                },
+                "optional": {"agent_output": ("STRING", {"forceInput": True, "lazy": True})}}
+
+    RETURN_TYPES = ("STRING", "STRING", "STRING")
+    RETURN_NAMES = ("prompts", "names", "summary")
+    OUTPUT_IS_LIST = (True, True, False)
+    FUNCTION = "run"
+    CATEGORY = CAT + "/elements"
+
+    def check_lazy_status(self, source, manual_elements, max_elements, agent_output=None):
+        return ["agent_output"] if (source != "manual" and agent_output is None) else []
+
+    def run(self, source, manual_elements, max_elements, agent_output=None):
+        from . import elements as el
+        pairs = el.parse_element_list(agent_output or "", manual_elements, source, max_elements)
+        if not pairs:
+            pairs = [("object", "object")]
+            print("[CraftLab] no elements identified - falling back to 'object'")
+        summary = "\n".join(f"{i + 1}. {n}  (SAM prompt: '{p}')" for i, (n, p) in enumerate(pairs))
+        return ([p for _, p in pairs], [n for n, _ in pairs], summary)
+
+
+class CraftLabElementsCollect:
+    """Gathers the per-element SAM 3 masks back together: numbers repeated objects, removes duplicates,
+    gives each pixel to one element (front-most first), and shows a labelled 'layers' view."""
+
+    INPUT_IS_LIST = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image": ("IMAGE",),
+            "names": ("STRING", {"forceInput": True}),
+            "masks": ("MASK",),
+            "overlap": (["listed_order", "smaller_on_top", "larger_on_top", "keep_full"], {"default": "listed_order",
+                        "tooltip": "listed_order: elements listed first (front-most) win shared pixels, so an eye in "
+                                   "front of a spear is cut out of the spear; keep_full: masks may overlap"}),
+            "min_area_px": ("INT", {"default": 300, "min": 0, "max": 1000000}),
+            "dedupe_iou": ("FLOAT", {"default": 0.85, "min": 0.3, "max": 1.0, "step": 0.01}),
+            "edge_snap_radius": ("INT", {"default": 4, "min": 0, "max": 64}),
+            "fill_holes_max_px": ("INT", {"default": 0, "min": -1, "max": 10000000,
+                                          "tooltip": "0 keeps every hole (line art); -1 fills all"}),
+            "keep": ("STRING", {"default": "all", "tooltip": "numbers from the labelled preview, e.g. 1,3,5-7"}),
+        }}
+
+    RETURN_TYPES = ("MASK", "STRING", "IMAGE", "IMAGE", "STRING")
+    RETURN_NAMES = ("masks", "names", "labelled_preview", "layers_sheet", "info")
+    FUNCTION = "run"
+    CATEGORY = CAT + "/elements"
+
+    def run(self, image, names, masks, overlap, min_area_px, dedupe_iou, edge_snap_radius, fill_holes_max_px, keep):
+        from . import elements as el
+        img = _imgs(image[0])[0]
+        g = lambda v: v[0] if isinstance(v, list) else v
+        mask_sets = [m.detach().cpu().float().numpy() if m is not None else None for m in masks]
+        refine = {"edge_radius": int(g(edge_snap_radius)), "max_hole_px": int(g(fill_holes_max_px)),
+                  "min_island_px": int(g(min_area_px)) // 3, "smooth_px": 1.0}
+        items = el.collect_elements(img, list(names), mask_sets, int(g(min_area_px)), float(g(dedupe_iou)),
+                                    g(overlap), refine)
+        idx = CraftLabMaskRefine._parse_keep(g(keep), len(items))
+        chosen = [items[i] for i in idx]
+        H, W = img.shape[:2]
+        ms = [m for _, m in chosen] or [np.zeros((H, W), np.float32)]
+        info = (f"{len(items)} elements found, keeping {len(chosen)}:\n" +
+                "\n".join(f"{i + 1}. {lab}  ({int(m.sum())} px)" for i, (lab, m) in enumerate(items)))
+        return (_to_mask(ms), "\n".join(l for l, _ in chosen), _to_image([el.labelled_overlay(img, items)]),
+                _to_image([el.named_sheet(img, chosen)]), info)
+
+
 NODE_CLASS_MAPPINGS = {
     "CraftLabAgentPrompt": CraftLabAgentPrompt,
     "CraftLabAgentParse": CraftLabAgentParse,
@@ -1099,6 +1207,9 @@ NODE_CLASS_MAPPINGS = {
     "CraftLabElementsPrep": CraftLabElementsPrep,
     "CraftLabElementsToSVG": CraftLabElementsToSVG,
     "CraftLabShapeTrace": CraftLabShapeTrace,
+    "CraftLabElementBrief": CraftLabElementBrief,
+    "CraftLabElementList": CraftLabElementList,
+    "CraftLabElementsCollect": CraftLabElementsCollect,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -1128,4 +1239,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "CraftLabElementsPrep": "CraftLab Elements ◈ Prep for Vector",
     "CraftLabElementsToSVG": "CraftLab Elements ◈ Trace + Save SVG",
     "CraftLabShapeTrace": "CraftLab ⬟ Shape Trace (Illustrator-style)",
+    "CraftLabElementBrief": "CraftLab Elements ◈ Identify: Brief for the vision LLM",
+    "CraftLabElementList": "CraftLab Elements ◈ Identify: Element List (runs once per element)",
+    "CraftLabElementsCollect": "CraftLab Elements ◈ Collect + Label Elements",
 }

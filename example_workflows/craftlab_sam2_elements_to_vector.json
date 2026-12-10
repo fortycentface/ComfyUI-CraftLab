@@ -1,5 +1,5 @@
 {
- "id": "2f8d1a07-b19f-412b-91cf-e88258f783c0",
+ "id": "af6af96c-14be-476a-8373-01df28b49d25",
  "revision": 0,
  "last_node_id": 14,
  "last_link_id": 17,
@@ -538,6 +538,13 @@
      "name": "masks",
      "type": "MASK",
      "link": 15
+    },
+    {
+     "localized_name": "names",
+     "name": "names",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
     }
    ],
    "outputs": [

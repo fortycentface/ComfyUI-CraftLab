@@ -280,7 +280,8 @@ def combined_svg(elements: list, bodies: list, img_w: int, img_h: int, width_mm:
     groups = []
     for i, (el, body) in enumerate(zip(elements, bodies)):
         s = el["scale"]
-        groups.append(f'<g id="element_{i + 1}" transform="translate({el["x0"]},{el["y0"]}) scale({1.0 / s:.6f})">'
+        gid = f"element_{i + 1}" + (f"_{_slug(el['name'])}" if el.get("name") else "")
+        groups.append(f'<g id="{gid}" transform="translate({el["x0"]},{el["y0"]}) scale({1.0 / s:.6f})">'
                       f'\n{body}\n</g>')
     return cv._svg_wrap("\n".join(groups), img_w, img_h, width_mm)
 
@@ -289,3 +290,181 @@ def single_svg(el: dict, body: str, img_w: int, width_mm: float) -> str:
     h, w = el["mask"].shape
     mm_per_px = width_mm / img_w / el["scale"]
     return cv._svg_wrap(body, w, h, w * mm_per_px)
+
+
+# ---------------------------------------------------------------------------- automatic element identification
+IDENTIFY_SYSTEM = (
+    "You are a design analyst preparing artwork for vector conversion and laser production. You look at an image "
+    "and list its distinct visual elements so that each one can be cut out separately by a segmentation model "
+    "(SAM 3) that understands short English noun phrases. Output EXACTLY ONE JSON object and nothing after it.")
+
+IDENTIFY_TASK = """List the distinct visual elements of this image, as a designer would separate them into layers.
+
+Rules:
+- Each element gets a short, concrete English noun phrase that a segmentation model can find: 1-3 words,
+  e.g. "eye", "spear", "satellite", "orbit lines", "lightning bolt", "binary text", "circuit pattern", "coin rim".
+- One entry per KIND of thing: repeated objects (three satellites) are ONE entry; they are split automatically.
+- Order from front-most (on top) to back-most.
+- Include thin line elements (paths, orbits, rays) and text/lettering as their own entries.
+- Do not list the whole image, the background, colours or materials.
+- At most {max_elements} entries.{focus}
+
+Return: {{"elements": [{{"name": "eye", "prompt": "eye", "note": "large central eye with circuit iris"}}, ...]}}"""
+
+
+def identify_prompts(max_elements: int = 12, focus: str = "") -> tuple[str, str]:
+    f = f"\n- Context from the user: {focus.strip()}" if focus.strip() else ""
+    return IDENTIFY_SYSTEM, IDENTIFY_TASK.format(max_elements=int(max_elements), focus=f)
+
+
+def _slug(s: str) -> str:
+    s = re.sub(r"[^a-zA-Z0-9]+", "_", s.strip().lower()).strip("_")
+    return s[:40] or "element"
+
+
+def parse_element_list(text: str, manual: str = "", source: str = "auto", max_elements: int = 12):
+    """-> list of (name, prompt). Accepts the VLM's JSON (tolerant), and/or a manual list:
+    one element per line, either 'prompt' or 'name: prompt'."""
+    out = []
+    if source in ("auto", "auto + manual") and text:
+        t = re.sub(r"<think>.*?</think>", "", text, flags=re.S | re.I)
+        t = re.sub(r"```(?:json)?", "", t)
+        objs = []
+        for m in re.finditer(r"\{", t):  # try every '{' start, keep the largest valid object with "elements"
+            depth = 0
+            for j in range(m.start(), len(t)):
+                if t[j] == "{":
+                    depth += 1
+                elif t[j] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        objs.append(t[m.start():j + 1])
+                        break
+        import json
+        best = None
+        for blob in sorted(objs, key=len, reverse=True):
+            try:
+                o = json.loads(re.sub(r",\s*([}\]])", r"\1", blob))
+            except Exception:
+                continue
+            if isinstance(o, dict) and isinstance(o.get("elements"), list):
+                best = o
+                break
+        if best:
+            for e in best["elements"]:
+                if isinstance(e, str):
+                    out.append((e, e))
+                elif isinstance(e, dict):
+                    p = str(e.get("prompt") or e.get("name") or "").strip()
+                    n = str(e.get("name") or p).strip()
+                    if p:
+                        out.append((n, p))
+        else:  # fallback: bullet / numbered lines
+            for line in t.splitlines():
+                line = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
+                if 0 < len(line) <= 40 and not line.endswith(":"):
+                    out.append((line, line))
+    if source in ("manual", "auto + manual"):
+        for line in (manual or "").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            n, p = (line.split(":", 1) if ":" in line else (line, line))
+            out.append((n.strip(), p.strip()))
+    seen, res = set(), []
+    for n, p in out:
+        k = p.lower()
+        if k not in seen:
+            seen.add(k)
+            res.append((n, p))
+    return res[:max(1, int(max_elements))]
+
+
+def collect_elements(img: np.ndarray, names: list, mask_sets: list, min_area_px: int = 300,
+                     dedupe_iou: float = 0.85, overlap: str = "smaller_on_top", refine: dict | None = None):
+    """Per-prompt SAM mask batches -> [(name, mask)], numbered by instance, de-duplicated, with overlaps
+    resolved so each pixel belongs to one element (front-most = smallest by default)."""
+    H, W = img.shape[:2]
+    items = []
+    for name, ms in zip(names, mask_sets):
+        if ms is None:
+            continue
+        arr = np.asarray(ms, np.float32).reshape(-1, *np.asarray(ms).shape[-2:]) if np.asarray(ms).size else []
+        inst = []
+        for m in arr:
+            m = unfit_mask(m, None, (H, W))
+            if refine:
+                m = refine_mask(m, img, **refine)
+            b = m >= 0.5
+            if b.sum() >= min_area_px:
+                inst.append(b)
+        rank = len(set(i[2] for i in items)) if items else 0
+        for k, b in enumerate(inst):
+            label = name if len(inst) == 1 else f"{name} {k + 1}"
+            items.append([label, b, rank])
+    # de-duplicate (the same object found by two prompts)
+    keep = []
+    for lab, b, rank in items:
+        dup = False
+        for kl in keep:
+            inter = (kl[1] & b).sum()
+            if inter / max(1, (kl[1] | b).sum()) >= dedupe_iou:
+                dup = True
+                break
+        if not dup:
+            keep.append([lab, b, rank])
+    if overlap != "keep_full" and keep:
+        if overlap == "listed_order":  # the vision model lists elements front-most first
+            order = sorted(range(len(keep)), key=lambda i: (keep[i][2], keep[i][1].sum()))
+        else:
+            order = sorted(range(len(keep)), key=lambda i: keep[i][1].sum(),
+                           reverse=(overlap == "larger_on_top"))
+        taken = np.zeros((H, W), bool)
+        for i in order:
+            own = keep[i][1] & ~taken
+            taken |= keep[i][1]
+            keep[i][1] = own
+        keep = [k for k in keep if k[1].sum() >= min_area_px]
+    return [(k[0], k[1].astype(np.float32)) for k in keep]
+
+
+def labelled_overlay(img: np.ndarray, items: list, alpha: float = 0.5) -> np.ndarray:
+    out = overlay(img, [m for _, m in items], alpha)
+    u8 = cv.to_u8(out)
+    H, W = u8.shape[:2]
+    fs = max(0.5, max(H, W) / 1600)
+    for i, (lab, m) in enumerate(items):
+        b = (m >= 0.5).astype(np.uint8)
+        if not b.any():
+            continue
+        dt = cv2.distanceTransform(b, cv2.DIST_L2, 3)
+        y, x = np.unravel_index(dt.argmax(), dt.shape)
+        txt = f"{i + 1} {lab}"
+        (tw, th), _ = cv2.getTextSize(txt, cv2.FONT_HERSHEY_SIMPLEX, fs, 2)
+        x0 = int(np.clip(x - tw / 2, 2, W - tw - 2))
+        y0 = int(np.clip(y + th + 18, th + 2, H - 4))
+        cv2.rectangle(u8, (x0 - 3, y0 - th - 4), (x0 + tw + 3, y0 + 4), (255, 255, 255), -1)
+        col = tuple(int(c * 255) for c in PALETTE[i % len(PALETTE)])
+        cv2.putText(u8, txt, (x0, y0), cv2.FONT_HERSHEY_SIMPLEX, fs, col, 2, cv2.LINE_AA)
+    return cv.to_f32(u8)
+
+
+def named_sheet(img: np.ndarray, items: list, cell: int = 300) -> np.ndarray:
+    """Each element cut out on white, with its name - the 'layers panel' view."""
+    crops = []
+    for lab, m in items:
+        b = m >= 0.5
+        ys, xs = np.nonzero(b)
+        if len(xs) == 0:
+            continue
+        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        c = np.where(b[y0:y1, x0:x1, None], img[y0:y1, x0:x1, :3], 1.0).astype(np.float32)
+        crops.append(c)
+    sheet = contact_sheet(crops, cell)
+    u8 = cv.to_u8(sheet)
+    cols = min(4, max(1, len(crops)))
+    for i, (lab, _) in enumerate(items[:len(crops)]):
+        r, c = divmod(i, cols)
+        cv2.putText(u8, lab[:28], (c * cell + 34, r * cell + 26), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (40, 40, 40), 1,
+                    cv2.LINE_AA)
+    return cv.to_f32(u8)
