@@ -71,6 +71,16 @@ This follows the same idea as Illustrator's **Concept to Vector**: first an AI *
 
 Tracing a shaded photo directly can never get Illustrator-clean results. The redraw step is what produces constant-width lines and legible small text. On already-clean art, Shape Trace matches Illustrator's own output closely (96% overlap in testing).
 
+## Match Reference slider (like Illustrator's "Match Reference Image")
+
+**CraftLab ⇄ Match Reference** sits between your photo and the redraw model in Concept to Vector and in the model comparison. It has a 0–100 slider and a style preset:
+
+- **100**: the photo guides every sampling step, giving a faithful copy of every detail.
+- **Lower**: the photo guides only the first part of the steps (where the layout forms); after that the model follows the prompt alone, so details become the prompt's style. At 0 the photo still sets the first 20% (the layout). The photo the model sees is also softened as the slider goes down, so it can't copy fine texture. Turn off `simplify_reference` to stop that.
+- **Style**: *geometric shapes (Illustrator prompt)* is the default ("Create a stark black and white graphic made entirely of solid geometric shapes with hard edges, flat fills, and strong contrast between positive and negative space."). The others are *faithful line art*, *bold stencil* and *custom*; text in `custom_prompt` is added to a preset.
+
+Under the hood this is plain ComfyUI: two `ConditioningSetTimestepRange` nodes (photo + prompt for 0 → slider, prompt only for slider → end) merged with `ConditioningCombine`. So it works with any reference-editing model. 60–80 is a good starting range.
+
 ## Which redraw model is best? (`craftlab_redraw_model_compare`)
 
 One photo, one shared instruction, five local image models. Each one redraws the photo as black-and-white line art, each redraw is shape-traced the same way, and two **Compare Sheets** lay out the redraws and the traces side by side. The sheets show a *grey pixels* score (lower = a cleaner two-tone redraw) and the trace's anchor count (fewer = smoother vectors). A sixth cell traces the photo directly with no AI, as a baseline. Every redraw (`cmp_<model>_redraw_*.png`) and every SVG (`cmp_<model>_*.svg`) is saved.
@@ -80,7 +90,7 @@ One photo, one shared instruction, five local image models. Each one redraws the
 | MiniMax H3-Image | `MiniMaxH3ImageConditioning`, 6 steps | MiniMax licence (commercial use of outputs needs a MiniMax licence) |
 | Qwen-Image-Edit-2511 | `TextEncodeQwenImageEditPlus`, AuraFlow shift 3.1, CFGNorm, 40 steps cfg 4 (Lightning LoRA bypassed: 4 steps cfg 1) | Apache 2.0 |
 | Qwen-Image 2.1 | `TextEncodeQwenImage21` (resolution 0 = keep size), 25 steps cfg 1 | research licence; commercial use needs separate permission |
-| FLUX 3 Image Klein (base) | `ReferenceMultiLatent`, 50 steps cfg 3.5 | FLUX Kommunity: free commercial use under $5M/yr revenue |
+| FLUX 3 Image Klein (distilled) | `ReferenceMultiLatent`, 16 steps cfg 1 | FLUX Kommunity: free commercial use under $5M/yr revenue |
 | Ideogram 4.6 Dev | Magic Prompt (instruction → JSON caption) → `ReferenceMultiLatent` → `Ideogram4Scheduler` 12 steps | free commercial use under $1M/yr revenue; gated download |
 
 The model downloads are listed in the workflow's second note. **Skip a model you don't have**: right-click its group → *Set Group Nodes to Never* (Ctrl+M). Its cell then reads "not run" and the rest still runs. Ideogram 4.6 needs ComfyUI 0.48 or newer. Seeds are fixed at 42 so reruns compare fairly. Generative redraws vary, so judge on 2–3 seeds, and zoom in: a model that invents details is worse than one that leaves a little grey.

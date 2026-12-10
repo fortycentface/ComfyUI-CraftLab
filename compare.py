@@ -90,3 +90,43 @@ def compare_sheet(images: list, labels: list, notes: list, cell: int = 512, colu
             cv2.putText(u8, t, (x0 + 10, y0 + head + cell + 18 + 22 * k), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                         (70, 70, 70), 1, cv2.LINE_AA)
     return u8.astype(np.float32) / 255
+
+
+# ---------------------------------------------------------------------------- "Match Reference Image" slider
+STYLE_PRESETS = {
+    # the prompt that gave the user's best Illustrator (Nano Banana Pro) result
+    "geometric shapes (Illustrator prompt)": (
+        "Create a stark black and white graphic made entirely of solid geometric shapes with hard edges, flat "
+        "fills, and strong contrast between positive and negative space."),
+    "faithful line art": (
+        "Redraw the input image as clean black and white vector line art for laser engraving: only pure black and "
+        "pure white, no grey, no shading, no gradients, no texture, no metallic reflections. Keep every element "
+        "of the design in the same position and size: all lines, shapes, symbols, small details and text. "
+        "Crisp uniform line weights, perfectly round circles, straight lines kept straight, clean sharp edges, "
+        "solid black fills where the original has dark recessed areas, white where it has raised metal. "
+        "Flat graphic style, plain white background outside the design."),
+    "bold stencil": (
+        "Turn the input image into a bold black and white stencil: thick simplified shapes, no thin lines, no "
+        "small details, no grey, solid black on plain white, every shape clean and closed with hard edges."),
+}
+
+
+def reference_steps(match: float, floor: float = 0.2) -> float:
+    """Fraction of sampling (from the start) during which the model sees the reference image.
+    100 -> 1.0 (all steps, a faithful edit). 0 -> `floor` (only the first steps: the layout, nothing else)."""
+    m = min(max(match / 100.0, 0.0), 1.0)
+    return round(floor + (1.0 - floor) * m, 3)
+
+
+def simplify_reference(img: np.ndarray, match: float, min_side: int = 192) -> np.ndarray:
+    """Soften the reference as the slider goes down, so the model sees the big shapes but not fine texture.
+    The long side is resampled geometrically between min_side (match 0) and full size (match 100)."""
+    m = min(max(match / 100.0, 0.0), 1.0)
+    if m >= 0.999:
+        return img
+    h, w = img.shape[:2]
+    full = max(h, w)
+    side = min_side * (full / min_side) ** m if full > min_side else full
+    k = side / full
+    small = cv2.resize(img[..., :3], (max(8, int(w * k)), max(8, int(h * k))), interpolation=cv2.INTER_AREA)
+    return np.clip(cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC), 0, 1).astype(np.float32)

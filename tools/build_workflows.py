@@ -120,6 +120,12 @@ CORE = {
     # ---- redraw-model comparison. Layouts copied from Comfy-Org's workflow_templates:
     # image_qwen_image_edit_2511.json, image_qwen_image_2_1_image_edit.json,
     # image_flux3_klein_image_edit.json, image_ideogram_4_6_image_edit.json
+    "ConditioningSetTimestepRange": dict(sockets=[("conditioning", "CONDITIONING", None, "conditioning")],
+                                         widgets=[("start", "FLOAT"), ("end", "FLOAT")],
+                                         outputs=[("CONDITIONING", "CONDITIONING")]),
+    "ConditioningCombine": dict(sockets=[("conditioning_1", "CONDITIONING", None, "conditioning_1"),
+                                         ("conditioning_2", "CONDITIONING", None, "conditioning_2")],
+                                widgets=[], outputs=[("CONDITIONING", "CONDITIONING")]),
     "PrimitiveStringMultiline": dict(sockets=[], widgets=[("value", "STRING")], outputs=[("STRING", "STRING")]),
     "ModelSamplingAuraFlow": dict(sockets=[("model", "MODEL", None, "model")], widgets=[("shift", "FLOAT")],
                                   outputs=[("MODEL", "MODEL")]),
@@ -200,6 +206,7 @@ CORE_DEFAULTS = {
     "CLIPTextEncode": [""],
     "SAM3_Detect": [0.5, 2, True],
     "PrimitiveStringMultiline": [""],
+    "ConditioningSetTimestepRange": [0.0, 1.0],
     "ModelSamplingAuraFlow": [3.1],
     "CFGNorm": [1, False],
     "FluxKontextMultiReferenceLatentMethod": ["index_timestep_zero"],
@@ -982,9 +989,12 @@ This works the way Illustrator's **Concept to Vector** does: first an AI *redraw
 then the art is traced. Tracing a shaded photo directly can never be that clean; redrawing is what makes
 crisp, constant-width lines, round circles and legible small text.
 
-1. **Redraw** - MiniMax H3-Image (edit mode) turns your photo into pure black & white line art, same layout.
-   Edit the instruction in the H3 node (e.g. "keep the lightning bolts solid white"). Output size follows the photo.
-   Run 2-3 seeds and keep the best one: generative redraws vary.
+1. **Redraw** - MiniMax H3-Image (edit mode) turns your photo into pure black & white art, same layout.
+   **Match Reference slider** (like Illustrator's): 100 = faithful copy of every detail; lower = the photo
+   only sets the layout and the prompt decides the shapes (60-80 is a good start).
+   **Style**: your Illustrator prompt ("stark black and white graphic made entirely of solid geometric
+   shapes...") is the default; *faithful line art*, *bold stencil* or *custom* are the others.
+   Output size follows the photo. Run 2-3 seeds and keep the best one: generative redraws vary.
 2. **Shape Trace** - black & white, traced at 2x: real circles / rects / polygons + smooth Beziers,
    small text and grids preserved.
 3. **For comparison** - the lower row traces the original photo directly (adaptive threshold, no AI).
@@ -1004,13 +1014,18 @@ def build_concept_to_vector():
     g.add("MarkdownNote", (-620, -40), size=[480, 760], text=NOTE_C2V)
     li = g.add("LoadImage", (-620, 780), size=[480, 500])
     rz = g.add("CraftLabResize", (-620, 1340), size=[480, 110], megapixels=2.0)
+    mr = g.add("CraftLabMatchReference", (-620, 1500), title="Match Reference + style (the slider)",
+               size=[480, 420])
+    inf = g.add("PreviewAny", (-620, 1970), title="What the slider is doing", size=[480, 110])
     g.link(li, "IMAGE", rz, "image")
-    g.group("Your image", [li, rz], "#666")
+    g.link(rz, "IMAGE", mr, "image")
+    g.link(mr, "info", inf, "source")
+    g.group("Your image + the slider", [li, rz, mr, inf], "#666")
     x, y = 0, 0
     un = g.add("UNETLoader", (x, y), size=[360, 110])
     te = g.add("CLIPLoader", (x, y + 150), title="Load H3 text encoder (Qwen3-VL)", size=[360, 130])
     va = g.add("VAELoader", (x, y + 320), size=[360, 80])
-    cond = g.add("MiniMaxH3ImageConditioning", (x + 410, y), title="H3: redraw as clean line art (edit me)",
+    cond = g.add("MiniMaxH3ImageConditioning", (x + 410, y), title="H3: redraw (photo + style prompt)",
                  size=[420, 360])
     g.nodes[cond]["widgets_values"] = [REDRAW_PROMPT, 0, 0]
     zo = g.add("ConditioningZeroOut", (x + 410, y + 420), size=[420, 60])
@@ -1019,16 +1034,27 @@ def build_concept_to_vector():
     sv = g.add("SaveImage", (x + 1270, y), title="Redraw", size=[440, 460], filename_prefix="craftlab/c2v_redraw")
     g.link(te, "CLIP", cond, "clip")
     g.link(va, "VAE", cond, "vae")
-    g.link(rz, "IMAGE", cond, "images.image_1")
+    g.link(mr, "reference", cond, "images.image_1")
+    g.link(mr, "prompt", cond, "prompt")
     g.link(cond, "positive", zo, "conditioning")
+    tc = g.add("MiniMaxH3ImageConditioning", (x + 1760, y), title="H3: prompt only (no photo)", size=[400, 200])
+    g.nodes[tc]["widgets_values"] = ["", 1024, 1024]
+    gs = g.add("GetImageSize", (x + 1760, y + 250), size=[400, 90])
+    g.link(mr, "reference", gs, "image")
+    g.link(te, "CLIP", tc, "clip")
+    g.link(mr, "prompt", tc, "prompt")
+    g.link(gs, "width", tc, "width")
+    g.link(gs, "height", tc, "height")
+    mix, mm = add_match_mix(g, x + 2210, y, (cond, "positive"), (tc, "positive"), (mr, "reference_until"))
     g.link(un, "MODEL", ks, "model")
-    g.link(cond, "positive", ks, "positive")
+    g.link(mix, "CONDITIONING", ks, "positive")
     g.link(zo, "CONDITIONING", ks, "negative")
     g.link(cond, "LATENT", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
     g.link(va, "VAE", dec, "vae")
     g.link(dec, "IMAGE", sv, "images")
-    g.group("1 Redraw with MiniMax H3-Image (like Concept to Vector)", [un, te, va, cond, zo, ks, dec, sv], "#a1309b")
+    g.group("1 Redraw with MiniMax H3-Image (like Concept to Vector)",
+            [un, te, va, cond, zo, ks, dec, sv, tc, gs] + mm, "#a1309b")
 
     rows = [("redraw", dec, 640, dict(mode="black_and_white", bw_threshold_mode="global", upscale=2),
              "craftlab/c2v_vector", "2 Shape Trace the redraw (black & white, 2x)"),
@@ -1071,7 +1097,7 @@ def add_identify_and_extract(g, x, y, look_src, seg_src, prefix, prep_mode="ink_
     g.link(lst, "summary", sm, "source")
     g.group("4 Identify the elements (Qwen 3.5 vision, local)", [pe, br, tg, lst, sm], "#8A8")
 
-    y2 = y + 480
+    y2 = y + 600
     ck = g.add("CheckpointLoaderSimple", (x, y2), title="Load SAM 3.1", size=[380, 110])
     g.nodes[ck]["properties"]["models"] = [{"name": "sam3.1_multiplex_fp16.safetensors", "url": SAM3_URL,
                                              "directory": "checkpoints"}]
@@ -1141,6 +1167,10 @@ COMPARE_PROMPT = REDRAW_PROMPT.replace("Redraw Picture 1", "Redraw the input ima
 HF = "https://huggingface.co"
 QWEN3VL_8B_URL = f"{HF}/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors"
 FLUX2_VAE_URL = f"{HF}/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"
+QWEN_EDIT_2511_URL = (f"{HF}/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/"
+                      "qwen_image_edit_2511_fp8mixed.safetensors")
+FLUX3 = f"{HF}/black-forest-labs/flux-3-image-klein-comfy/resolve/main"  # gated: accept the licence first
+IDEO = f"{HF}/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main"  # gated: accept the licence first
 
 NOTE_COMPARE = """# CraftLab - which redraw model is best for *your* art?
 
@@ -1165,20 +1195,25 @@ The models run one after another; ComfyUI swaps them in and out of your 24 GB ca
 | MiniMax H3-Image | 6 steps, fastest | MiniMax licence |
 | Qwen-Image-Edit-2511 | 20B, 40 steps (4 with Lightning LoRA) | Apache 2.0 |
 | Qwen-Image 2.1 | 7B, 25 steps | research licence, commercial use needs separate permission |
-| FLUX 3 Image Klein | 5.6B, 50 steps | FLUX Kommunity: free commercial use under $5M/yr revenue |
+| FLUX 3 Image Klein (distilled) | 5.6B, 16 steps | FLUX Kommunity: free commercial use under $5M/yr revenue |
 | Ideogram 4.6 Dev | 9.3B, 12 steps | free commercial use under $1M/yr revenue; gated download |
 
-Edit the instruction once in **Redraw instruction (shared)**. Seeds are fixed (42) so reruns are
-comparable; change the seed on a lane's sampler to try another variation.
+**Match Reference slider** (like Illustrator's): 100 = the photo guides every step (faithful copy);
+lower = the photo only sets the layout and the prompt decides the shapes. 60-80 is a good start.
+Pick a **style** (your Illustrator prompt is the default, or *faithful line art*, *bold stencil*, *custom*).
+Seeds are fixed (42) so reruns are comparable; change a lane's seed to try another variation.
 Needs a recent ComfyUI (0.48+ for Ideogram 4.6).
 """
 
 NOTE_FILES = """## Model files (put in ComfyUI/models/...)
 
+FLUX 3 and Ideogram are **gated**: open each Hugging Face page while signed in and accept the licence,
+then download in that browser (ComfyUI's own downloader has no Hugging Face login, so it gets refused).
+
 **MiniMax H3-Image** - the same files as the other CraftLab workflows.
 
 **Qwen-Image-Edit-2511** - huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI (split_files)
-* diffusion_models/`qwen_image_edit_2511_fp8mixed.safetensors` (or the bf16 file - 41 GB, too big for 24 GB)
+* diffusion_models/`qwen_image_edit_2511_fp8mixed.safetensors` (20.5 GB; not the 41 GB bf16 file)
 * text_encoders/`qwen_2.5_vl_7b_fp8_scaled.safetensors`, vae/`qwen_image_vae.safetensors`
 * optional loras/`Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors` (lightx2v) - un-bypass
   the LoRA node, then set the sampler to 4 steps, cfg 1.
@@ -1188,8 +1223,8 @@ NOTE_FILES = """## Model files (put in ComfyUI/models/...)
 * text_encoders/`qwen3vl_8b_int8_convrot.safetensors` (shared with Ideogram)
 * vae/`qwen_image_2.1_vae_bf16.safetensors`
 
-**FLUX 3 Image Klein** - open the *FLUX 3 Image Klein: Image Edit* template once; it lists the downloads:
-* diffusion_models/`flux3-image-klein-base-int8-convrot.safetensors`
+**FLUX 3 Image Klein** - huggingface.co/black-forest-labs/flux-3-image-klein-comfy (accept the licence first)
+* diffusion_models/`flux3-image-klein-int8-convrot.safetensors` (the distilled one, 5.8 GB - not "-base-")
 * text_encoders/`qwen3vl_4b_int8_convrot.safetensors`, vae/`flux2-vae.safetensors`
 
 **Ideogram 4.6 Dev** - huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy (accept the terms first)
@@ -1203,7 +1238,22 @@ def _models(g, nid, entries):
     g.nodes[nid]["properties"]["models"] = [{"name": n, "url": u, "directory": d} for n, u, d in entries]
 
 
-def _lane_h3(g, x, y, img, prompt):
+def add_match_mix(g, x, y, ref_cond, text_cond, until):
+    """Illustrator-style 'Match Reference' mix: the conditioning that sees the photo drives steps 0..until,
+    the text-only conditioning drives until..1. Returns the combined conditioning node."""
+    a = g.add("ConditioningSetTimestepRange", (x, y), title="Photo guides steps 0 → slider", size=[340, 82])
+    b = g.add("ConditioningSetTimestepRange", (x, y + 110), title="Prompt alone: slider → end", size=[340, 82])
+    c = g.add("ConditioningCombine", (x, y + 220), title="Match Reference mix", size=[340, 60])
+    g.link(*ref_cond, a, "conditioning")
+    g.link(*text_cond, b, "conditioning")
+    g.link(*until, a, "end")
+    g.link(*until, b, "start")
+    g.link(a, "CONDITIONING", c, "conditioning_1")
+    g.link(b, "CONDITIONING", c, "conditioning_2")
+    return c, [a, b, c]
+
+
+def _lane_h3(g, x, y, img, prompt, until):
     un = g.add("UNETLoader", (x, y), size=[360, 110])
     te = g.add("CLIPLoader", (x, y + 150), title="Load H3 text encoder", size=[360, 130])
     va = g.add("VAELoader", (x, y + 320), size=[360, 80])
@@ -1212,25 +1262,35 @@ def _lane_h3(g, x, y, img, prompt):
     zo = g.add("ConditioningZeroOut", (x + 410, y + 260), size=[400, 60])
     ks = g.add("KSampler", (x + 860, y), size=[340, 320], seed=42, control_after_generate="fixed")
     dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
-    g.link(prompt, "STRING", cond, "prompt")
+    g.link(*prompt, cond, "prompt")
     g.link(te, "CLIP", cond, "clip")
     g.link(va, "VAE", cond, "vae")
-    g.link(img, "IMAGE", cond, "images.image_1")
+    g.link(*img, cond, "images.image_1")
     g.link(cond, "positive", zo, "conditioning")
+    tc = g.add("MiniMaxH3ImageConditioning", (x + 410, y + 360), title="H3: prompt only (no photo)", size=[400, 200])
+    g.nodes[tc]["widgets_values"] = ["", 1024, 1024]
+    gs = g.add("GetImageSize", (x + 410, y + 600), size=[400, 90])
+    g.link(*img, gs, "image")
+    g.link(te, "CLIP", tc, "clip")
+    g.link(*prompt, tc, "prompt")
+    g.link(gs, "width", tc, "width")
+    g.link(gs, "height", tc, "height")
+    mix, mm = add_match_mix(g, x + 860, y + 470, (cond, "positive"), (tc, "positive"), until)
     g.link(un, "MODEL", ks, "model")
-    g.link(cond, "positive", ks, "positive")
+    g.link(mix, "CONDITIONING", ks, "positive")
     g.link(zo, "CONDITIONING", ks, "negative")
     g.link(cond, "LATENT", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, cond, zo, ks, dec]
+    return dec, [un, te, va, cond, zo, ks, dec, tc, gs] + mm
 
 
-def _lane_qwen_edit(g, x, y, img, prompt):
+def _lane_qwen_edit(g, x, y, img, prompt, until):
     un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="qwen_image_edit_2511_fp8mixed.safetensors")
     te = g.add("CLIPLoader", (x, y + 150), size=[360, 130], clip_name="qwen_2.5_vl_7b_fp8_scaled.safetensors",
                type="qwen_image")
     va = g.add("VAELoader", (x, y + 320), size=[360, 80], vae_name="qwen_image_vae.safetensors")
+    _models(g, un, [("qwen_image_edit_2511_fp8mixed.safetensors", QWEN_EDIT_2511_URL, "diffusion_models")])
     _models(g, te, [("qwen_2.5_vl_7b_fp8_scaled.safetensors", f"{HF}/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/"
                      "main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors", "text_encoders")])
     _models(g, va, [("qwen_image_vae.safetensors", f"{HF}/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/"
@@ -1256,26 +1316,31 @@ def _lane_qwen_edit(g, x, y, img, prompt):
     g.link(un, "MODEL", ms, "model")
     g.link(ms, "MODEL", cn, "model")
     g.link(cn, "patched_model", lo, "model")
-    g.link(img, "IMAGE", sc, "image")
+    g.link(*img, sc, "image")
     for c in (pos, neg):
         g.link(te, "CLIP", c, "clip")
         g.link(va, "VAE", c, "vae")
         g.link(sc, "IMAGE", c, "image1")
-    g.link(prompt, "STRING", pos, "prompt")
+    g.link(*prompt, pos, "prompt")
     g.link(pos, "CONDITIONING", mp, "conditioning")
     g.link(neg, "CONDITIONING", mn, "conditioning")
     g.link(sc, "IMAGE", enc, "pixels")
     g.link(va, "VAE", enc, "vae")
+    tc = g.add("TextEncodeQwenImageEditPlus", (x + 410, y + 870), title="Qwen edit: prompt only (no photo)",
+               size=[400, 180])
+    g.link(te, "CLIP", tc, "clip")
+    g.link(*prompt, tc, "prompt")
+    mix, mm = add_match_mix(g, x + 860, y + 470, (mp, "CONDITIONING"), (tc, "CONDITIONING"), until)
     g.link(lo, "MODEL", ks, "model")
-    g.link(mp, "CONDITIONING", ks, "positive")
+    g.link(mix, "CONDITIONING", ks, "positive")
     g.link(mn, "CONDITIONING", ks, "negative")
     g.link(enc, "LATENT", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, ms, cn, lo, sc, pos, neg, mp, mn, enc, ks, dec]
+    return dec, [un, te, va, ms, cn, lo, sc, pos, neg, mp, mn, enc, ks, dec, tc] + mm
 
 
-def _lane_qwen21(g, x, y, img, prompt):
+def _lane_qwen21(g, x, y, img, prompt, until):
     un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="qwen_image_2.1_int8_convrot.safetensors")
     te = g.add("CLIPLoader", (x, y + 150), size=[360, 130], clip_name="qwen3vl_8b_int8_convrot.safetensors",
                type="qwen_image")
@@ -1292,56 +1357,70 @@ def _lane_qwen21(g, x, y, img, prompt):
     dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
     g.link(te, "CLIP", enc, "clip")
     g.link(va, "VAE", enc, "vae")
-    g.link(img, "IMAGE", enc, "images.image_1")
-    g.link(prompt, "STRING", enc, "prompt")
+    g.link(*img, enc, "images.image_1")
+    g.link(*prompt, enc, "prompt")
+    tc = g.add("TextEncodeQwenImage21", (x + 410, y + 300), title="Qwen-Image 2.1: prompt only (no photo)",
+               size=[400, 220])
+    g.link(te, "CLIP", tc, "clip")
+    g.link(*prompt, tc, "prompt")
+    mix, mm = add_match_mix(g, x + 860, y + 470, (enc, "positive"), (tc, "positive"), until)
     g.link(un, "MODEL", ks, "model")
-    g.link(enc, "positive", ks, "positive")
+    g.link(mix, "CONDITIONING", ks, "positive")
     g.link(enc, "negative", ks, "negative")
     g.link(enc, "latent", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, enc, ks, dec]
+    return dec, [un, te, va, enc, ks, dec, tc] + mm
 
 
-def _lane_flux3(g, x, y, img, prompt):
-    un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="flux3-image-klein-base-int8-convrot.safetensors")
+def _lane_flux3(g, x, y, img, prompt, until):
+    un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="flux3-image-klein-int8-convrot.safetensors")
+    _models(g, un, [("flux3-image-klein-int8-convrot.safetensors",
+                     f"{FLUX3}/diffusion_models/flux3-image-klein-int8-convrot.safetensors", "diffusion_models")])
     te = g.add("CLIPLoader", (x, y + 150), size=[360, 130], clip_name="qwen3vl_4b_int8_convrot.safetensors",
                type="flux3")
     va = g.add("VAELoader", (x, y + 320), size=[360, 80], vae_name="flux2-vae.safetensors")
+    _models(g, te, [("qwen3vl_4b_int8_convrot.safetensors", f"{FLUX3}/text_encoders/qwen3vl_4b_int8_convrot.safetensors",
+                     "text_encoders")])
     _models(g, va, [("flux2-vae.safetensors", FLUX2_VAE_URL, "vae")])
     rs = g.add("ResizeImageMaskNode", (x, y + 440), title="Snap to a multiple of 32", size=[360, 110])
     pos = g.add("CLIPTextEncode", (x + 410, y), title="FLUX 3: positive", size=[400, 160])
     neg = g.add("CLIPTextEncode", (x + 410, y + 200), title="FLUX 3: negative (empty)", size=[400, 160])
     ref = g.add("ReferenceMultiLatent", (x + 410, y + 400), title="Set Reference Multi Latent", size=[400, 160])
-    ks = g.add("KSampler", (x + 860, y), size=[340, 320], seed=42, control_after_generate="fixed", steps=50, cfg=3.5)
+    ks = g.add("KSampler", (x + 860, y), size=[340, 320], seed=42, control_after_generate="fixed", steps=16, cfg=1.0)
     dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
-    g.link(img, "IMAGE", rs, "input")
+    g.link(*img, rs, "input")
     g.link(te, "CLIP", pos, "clip")
     g.link(te, "CLIP", neg, "clip")
-    g.link(prompt, "STRING", pos, "text")
+    g.link(*prompt, pos, "text")
     g.link(pos, "CONDITIONING", ref, "positive")
     g.link(neg, "CONDITIONING", ref, "negative")
     g.link(va, "VAE", ref, "vae")
     g.link(rs, "resized", ref, "images.image0")
+    mix, mm = add_match_mix(g, x + 860, y + 470, (ref, "positive"), (pos, "CONDITIONING"), until)
     g.link(un, "MODEL", ks, "model")
-    g.link(ref, "positive", ks, "positive")
+    g.link(mix, "CONDITIONING", ks, "positive")
     g.link(ref, "negative", ks, "negative")
     g.link(ref, "empty_latent", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, rs, pos, neg, ref, ks, dec]
+    return dec, [un, te, va, rs, pos, neg, ref, ks, dec] + mm
 
 
-def _lane_ideogram(g, x, y, img, prompt):
+def _lane_ideogram(g, x, y, img, prompt, until):
     un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="ideogram_4.6_int8_convrot.safetensors")
     te = g.add("CLIPLoader", (x, y + 150), size=[360, 130], clip_name="qwen3vl_8b_int8_convrot.safetensors",
                type="ideogram4")
     va = g.add("VAELoader", (x, y + 320), size=[360, 80], vae_name="flux2-vae.safetensors")
+    _models(g, un, [("ideogram_4.6_int8_convrot.safetensors",
+                     f"{IDEO}/diffusion_models/ideogram_4.6_int8_convrot.safetensors", "diffusion_models")])
     _models(g, te, [("qwen3vl_8b_int8_convrot.safetensors", QWEN3VL_8B_URL, "text_encoders")])
     _models(g, va, [("flux2-vae.safetensors", FLUX2_VAE_URL, "vae")])
     lo = g.add("LoraLoader", (x, y + 440), title="Magic prompt LoRA (text encoder only)", size=[360, 130],
                lora_name="qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", strength_model=0.0,
                strength_clip=1.0)
+    _models(g, lo, [("qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+                     f"{IDEO}/loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "loras")])
     rs = g.add("ResizeImageMaskNode", (x, y + 610), title="Snap to a multiple of 32", size=[360, 110])
     gs = g.add("GetImageSize", (x, y + 760), size=[360, 90])
     mpm = g.add("Ideogram46MagicPrompt", (x + 410, y), title="Ideogram 4.6 Magic Prompt (instruction → caption)",
@@ -1357,11 +1436,11 @@ def _lane_ideogram(g, x, y, img, prompt):
     dec = g.add("VAEDecode", (x + 860, y + 760), size=[340, 60])
     g.link(un, "MODEL", lo, "model")
     g.link(te, "CLIP", lo, "clip")
-    g.link(img, "IMAGE", rs, "input")
+    g.link(*img, rs, "input")
     g.link(rs, "resized", gs, "image")
     g.link(lo, "CLIP", mpm, "clip")
     g.link(rs, "resized", mpm, "images.image1")
-    g.link(prompt, "STRING", mpm, "prompt")
+    g.link(*prompt, mpm, "prompt")
     g.link(gs, "width", mpm, "width")
     g.link(gs, "height", mpm, "height")
     g.link(mpm, "caption", cap, "source")
@@ -1373,7 +1452,8 @@ def _lane_ideogram(g, x, y, img, prompt):
     g.link(gs, "width", sch, "width")
     g.link(gs, "height", sch, "height")
     g.link(un, "MODEL", gd, "model")
-    g.link(ref, "positive", gd, "conditioning")
+    mix, mm = add_match_mix(g, x + 860, y + 870, (ref, "positive"), (enc, "CONDITIONING"), until)
+    g.link(mix, "CONDITIONING", gd, "conditioning")
     g.link(rn, "NOISE", sa, "noise")
     g.link(gd, "GUIDER", sa, "guider")
     g.link(sel, "SAMPLER", sa, "sampler")
@@ -1381,15 +1461,15 @@ def _lane_ideogram(g, x, y, img, prompt):
     g.link(ref, "empty_latent", sa, "latent_image")
     g.link(sa, "output", dec, "samples")
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, lo, rs, gs, mpm, cap, enc, ref, sch, sel, rn, gd, sa, dec]
+    return dec, [un, te, va, lo, rs, gs, mpm, cap, enc, ref, sch, sel, rn, gd, sa, dec] + mm
 
 
 COMPARE_LANES = [
-    ("h3", "MiniMax H3-Image", _lane_h3, "#a1309b", 560),
-    ("qwen_edit_2511", "Qwen-Image-Edit-2511", _lane_qwen_edit, "#b06634", 960),
-    ("qwen_image_21", "Qwen-Image 2.1", _lane_qwen21, "#8a6d1f", 560),
-    ("flux3_klein", "FLUX 3 Image Klein", _lane_flux3, "#2f6f4f", 680),
-    ("ideogram_46", "Ideogram 4.6 Dev", _lane_ideogram, "#2b5f8a", 960),
+    ("h3", "MiniMax H3-Image", _lane_h3, "#a1309b", 780),
+    ("qwen_edit_2511", "Qwen-Image-Edit-2511", _lane_qwen_edit, "#b06634", 1080),
+    ("qwen_image_21", "Qwen-Image 2.1", _lane_qwen21, "#8a6d1f", 780),
+    ("flux3_klein", "FLUX 3 Image Klein", _lane_flux3, "#2f6f4f", 780),
+    ("ideogram_46", "Ideogram 4.6 Dev", _lane_ideogram, "#2b5f8a", 1180),
 ]
 
 
@@ -1399,10 +1479,13 @@ def build_redraw_compare():
     g.add("MarkdownNote", (-1300, 1080), size=[560, 900], text=NOTE_FILES)
     li = g.add("LoadImage", (-700, -40), size=[480, 500])
     rz = g.add("CraftLabResize", (-700, 520), size=[480, 110], megapixels=1.5)
-    pr = g.add("PrimitiveStringMultiline", (-700, 690), title="Redraw instruction (shared by every model)",
-               size=[480, 360], value=COMPARE_PROMPT)
+    mr = g.add("CraftLabMatchReference", (-700, 690), title="Match Reference + style (shared by every model)",
+               size=[480, 420])
+    inf = g.add("PreviewAny", (-700, 1160), title="What the slider is doing", size=[480, 110])
     g.link(li, "IMAGE", rz, "image")
-    g.group("Your image + the instruction", [li, rz, pr], "#666")
+    g.link(rz, "IMAGE", mr, "image")
+    g.link(mr, "info", inf, "source")
+    g.group("Your image + the slider", [li, rz, mr, inf], "#666")
 
     labels = ["Original photo"] + [lab for _, lab, *_ in COMPARE_LANES]
     sx = 2600
@@ -1424,7 +1507,7 @@ def build_redraw_compare():
 
     y = 0
     for i, (key, label, fn, color, h) in enumerate(COMPARE_LANES):
-        dec, members = fn(g, 0, y, rz, pr)
+        dec, members = fn(g, 0, y, (mr, "reference"), (mr, "prompt"), (mr, "reference_until"))
         sv = g.add("SaveImage", (1250, y), title=f"{label} redraw", size=[380, 420],
                    filename_prefix=f"craftlab/cmp_{key}_redraw")
         st = g.add("CraftLabShapeTrace", (1680, y), title=f"Shape Trace: {label}", size=[400, 300],

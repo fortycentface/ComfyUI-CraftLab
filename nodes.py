@@ -1232,7 +1232,52 @@ class CraftLabCompareSheet:
         return (_to_image([sheet]), "\n".join(summary))
 
 
+class CraftLabMatchReference:
+    """Illustrator-style 'Match Reference Image' slider for any reference-editing model (H3, Qwen edit, FLUX 3,
+    Ideogram...). Wire `reference_until` into two ConditioningSetTimestepRange nodes: the conditioning WITH the
+    image runs from 0 to reference_until, the text-only conditioning from reference_until to 1, then combine.
+    Low values: the photo only sets the layout; the prompt decides the shapes and details."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        from . import compare as cmp_
+        return {"required": {
+            "image": ("IMAGE",),
+            "match_reference": ("INT", {"default": 70, "min": 0, "max": 100, "step": 1, "display": "slider",
+                                        "tooltip": "100 = faithful copy of the photo's details; 0 = the photo "
+                                                   "only sets the layout"}),
+            "style": (list(cmp_.STYLE_PRESETS.keys()) + ["custom"],
+                      {"default": "geometric shapes (Illustrator prompt)"}),
+            "custom_prompt": ("STRING", {"multiline": True, "default": "",
+                                         "tooltip": "used when style = custom; otherwise appended to the preset"}),
+            "simplify_reference": ("BOOLEAN", {"default": True,
+                                               "tooltip": "soften the photo the model sees as the slider goes "
+                                                          "down, so it can't copy fine texture"}),
+        }}
+
+    RETURN_TYPES = ("IMAGE", "STRING", "FLOAT", "STRING")
+    RETURN_NAMES = ("reference", "prompt", "reference_until", "info")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, image, match_reference, style, custom_prompt, simplify_reference):
+        from . import compare as cmp_
+        imgs = _imgs(image)
+        if simplify_reference:
+            imgs = [cmp_.simplify_reference(i, match_reference) for i in imgs]
+        extra = str(custom_prompt or "").strip()
+        if style == "custom":
+            prompt = extra or cmp_.STYLE_PRESETS["faithful line art"]
+        else:
+            prompt = cmp_.STYLE_PRESETS[style] + (" " + extra if extra else "")
+        until = cmp_.reference_steps(match_reference)
+        info = (f"match {match_reference}: the photo guides the first {until * 100:.0f}% of the steps, the prompt "
+                f"alone the rest" + ("; reference softened" if simplify_reference and match_reference < 100 else ""))
+        return (_to_image(imgs), prompt, until, info)
+
+
 NODE_CLASS_MAPPINGS = {
+    "CraftLabMatchReference": CraftLabMatchReference,
     "CraftLabCompareSheet": CraftLabCompareSheet,
     "CraftLabAgentPrompt": CraftLabAgentPrompt,
     "CraftLabAgentParse": CraftLabAgentParse,
@@ -1266,6 +1311,7 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "CraftLabMatchReference": "CraftLab ⇄ Match Reference (slider + style)",
     "CraftLabCompareSheet": "CraftLab ⇄ Compare Sheet (side by side)",
     "CraftLabAgentPrompt": "CraftLab ① Agent Brief",
     "CraftLabAgentParse": "CraftLab ① Agent → Prompt & Size",
