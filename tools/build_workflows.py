@@ -126,6 +126,14 @@ CORE = {
     "ConditioningCombine": dict(sockets=[("conditioning_1", "CONDITIONING", None, "conditioning_1"),
                                          ("conditioning_2", "CONDITIONING", None, "conditioning_2")],
                                 widgets=[], outputs=[("CONDITIONING", "CONDITIONING")]),
+    "BasicScheduler": dict(sockets=[("model", "MODEL", None, "model")],
+                           widgets=[("scheduler", "COMBO"), ("steps", "INT"), ("denoise", "FLOAT")],
+                           outputs=[("SIGMAS", "SIGMAS")]),
+    "DualCFGGuider": dict(sockets=[("model", "MODEL", None, "model"), ("cond1", "CONDITIONING", None, "cond1"),
+                                   ("cond2", "CONDITIONING", None, "cond2"),
+                                   ("negative", "CONDITIONING", None, "negative")],
+                          widgets=[("cfg_conds", "FLOAT"), ("cfg_cond2_negative", "FLOAT"), ("style", "COMBO")],
+                          outputs=[("GUIDER", "GUIDER")]),
     "PrimitiveStringMultiline": dict(sockets=[], widgets=[("value", "STRING")], outputs=[("STRING", "STRING")]),
     "ModelSamplingAuraFlow": dict(sockets=[("model", "MODEL", None, "model")], widgets=[("shift", "FLOAT")],
                                   outputs=[("MODEL", "MODEL")]),
@@ -206,6 +214,8 @@ CORE_DEFAULTS = {
     "CLIPTextEncode": [""],
     "SAM3_Detect": [0.5, 2, True],
     "PrimitiveStringMultiline": [""],
+    "BasicScheduler": ["simple", 20, 1.0],
+    "DualCFGGuider": [1.0, 1.0, "nested"],
     "ConditioningSetTimestepRange": [0.0, 1.0],
     "ModelSamplingAuraFlow": [3.1],
     "CFGNorm": [1, False],
@@ -990,8 +1000,8 @@ then the art is traced. Tracing a shaded photo directly can never be that clean;
 crisp, constant-width lines, round circles and legible small text.
 
 1. **Redraw** - MiniMax H3-Image (edit mode) turns your photo into pure black & white art, same layout.
-   **Match Reference slider** (like Illustrator's): 100 = faithful copy of every detail; lower = the photo
-   only sets the layout and the prompt decides the shapes (60-80 is a good start).
+   **Match Reference slider** (like Illustrator's): every step blends "with your photo" and "prompt only" by
+   the slider. 100 = faithful copy; lower = looser, more in the prompt's style (start at 60).
    **Style**: your Illustrator prompt ("stark black and white graphic made entirely of solid geometric
    shapes...") is the default; *faithful line art*, *bold stencil* or *custom* are the others.
    Output size follows the photo. Run 2-3 seeds and keep the best one: generative redraws vary.
@@ -1029,8 +1039,7 @@ def build_concept_to_vector():
                  size=[420, 360])
     g.nodes[cond]["widgets_values"] = [REDRAW_PROMPT, 0, 0]
     zo = g.add("ConditioningZeroOut", (x + 410, y + 420), size=[420, 60])
-    ks = g.add("KSampler", (x + 880, y), size=[340, 320])
-    dec = g.add("VAEDecode", (x + 880, y + 370), size=[340, 60])
+    dec = g.add("VAEDecode", (x + 880, y), size=[340, 60])
     sv = g.add("SaveImage", (x + 1270, y), title="Redraw", size=[440, 460], filename_prefix="craftlab/c2v_redraw")
     g.link(te, "CLIP", cond, "clip")
     g.link(va, "VAE", cond, "vae")
@@ -1045,16 +1054,13 @@ def build_concept_to_vector():
     g.link(mr, "prompt", tc, "prompt")
     g.link(gs, "width", tc, "width")
     g.link(gs, "height", tc, "height")
-    mix, mm = add_match_mix(g, x + 2210, y, (cond, "positive"), (tc, "positive"), (mr, "reference_until"))
-    g.link(un, "MODEL", ks, "model")
-    g.link(mix, "conditioning", ks, "positive")
-    g.link(zo, "CONDITIONING", ks, "negative")
-    g.link(cond, "LATENT", ks, "latent_image")
-    g.link(ks, "LATENT", dec, "samples")
+    ks, mm = add_strength_sampler(g, x + 2210, y, (un, "MODEL"), (cond, "positive"), (tc, "positive"),
+                                  (zo, "CONDITIONING"), (cond, "LATENT"), (mr, "photo_strength"), 6, 1.0, wide=True)
+    g.link(ks, "output", dec, "samples")
     g.link(va, "VAE", dec, "vae")
     g.link(dec, "IMAGE", sv, "images")
     g.group("1 Redraw with MiniMax H3-Image (like Concept to Vector)",
-            [un, te, va, cond, zo, ks, dec, sv, tc, gs] + mm, "#a1309b")
+            [un, te, va, cond, zo, dec, sv, tc, gs] + mm, "#a1309b")
 
     rows = [("redraw", dec, 640, dict(mode="black_and_white", bw_threshold_mode="global", upscale=2),
              "craftlab/c2v_vector", "2 Shape Trace the redraw (black & white, 2x)"),
@@ -1198,8 +1204,9 @@ The models run one after another; ComfyUI swaps them in and out of your 24 GB ca
 | FLUX 3 Image Klein (distilled) | 5.6B, 16 steps | FLUX Kommunity: free commercial use under $5M/yr revenue |
 | Ideogram 4.6 Dev | 9.3B, 12 steps | free commercial use under $1M/yr revenue; gated download |
 
-**Match Reference slider** (like Illustrator's): 100 = the photo guides every step (faithful copy);
-lower = the photo only sets the layout and the prompt decides the shapes. 60-80 is a good start.
+**Match Reference slider** (like Illustrator's): at every step the model's "with your photo" and
+"prompt only" predictions are blended by the slider. 100 = a faithful edit; lower = looser and more
+in the style of the prompt; 0 = the photo is only a faint hint. Start at 60 and move in steps of 10-20.
 Pick a **style** (your Illustrator prompt is the default, or *faithful line art*, *bold stencil*, *custom*).
 Seeds are fixed (42) so reruns are comparable; change a lane's seed to try another variation.
 Needs a recent ComfyUI (0.48+ for Ideogram 4.6).
@@ -1238,23 +1245,44 @@ def _models(g, nid, entries):
     g.nodes[nid]["properties"]["models"] = [{"name": n, "url": u, "directory": d} for n, u, d in entries]
 
 
-def add_match_mix(g, x, y, ref_cond, text_cond, until):
-    """One node: photo conditioning for steps 0..slider, prompt-only conditioning for slider..end."""
-    c = g.add("CraftLabMatchMix", (x, y), title="Match Reference Mix (follows the slider)", size=[340, 110])
-    g.link(*ref_cond, c, "photo_conditioning")
-    g.link(*text_cond, c, "prompt_conditioning")
-    g.link(*until, c, "reference_until")
-    return c, [c]
+def add_strength_sampler(g, x, y, model, photo, text, negative, latent, strength, steps, cfg, wide=False,
+                         sigmas=None):
+    """Illustrator-style 'Match Reference' for any editing model, at every step:
+        mixed = prompt_only + strength * (with_photo - prompt_only)      (strength from the slider)
+        out   = negative + cfg * (mixed - negative)                     (the model's usual CFG)
+    via ComfyUI's DualCFGGuider in 'nested' mode. strength 1.0 = exactly a normal edit."""
+    mem = []
+    if sigmas is None:
+        sch = g.add("BasicScheduler", (x, y), size=[340, 130], steps=steps)
+        g.link(*model, sch, "model")
+        sigmas = (sch, "SIGMAS")
+        mem.append(sch)
+    sel = g.add("KSamplerSelect", (x, y + 170), size=[340, 60])
+    rn = g.add("RandomNoise", (x, y + 270), size=[340, 90])
+    gx, gy = (x + 390, y) if wide else (x, y + 400)
+    gd = g.add("DualCFGGuider", (gx, gy), title="Match Reference guider (strength = the slider)", size=[340, 230],
+               cfg_cond2_negative=float(cfg))
+    sa = g.add("SamplerCustomAdvanced", (gx, gy + 270), size=[340, 130])
+    g.link(*model, gd, "model")
+    g.link(*photo, gd, "cond1")
+    g.link(*text, gd, "cond2")
+    g.link(*negative, gd, "negative")
+    g.link(*strength, gd, "cfg_conds")
+    g.link(rn, "NOISE", sa, "noise")
+    g.link(gd, "GUIDER", sa, "guider")
+    g.link(sel, "SAMPLER", sa, "sampler")
+    g.link(*sigmas, sa, "sigmas")
+    g.link(*latent, sa, "latent_image")
+    return sa, mem + [sel, rn, gd, sa]
 
 
-def _lane_h3(g, x, y, img, prompt, until):
+def _lane_h3(g, x, y, img, prompt, strength):
     un = g.add("UNETLoader", (x, y), size=[360, 110])
     te = g.add("CLIPLoader", (x, y + 150), title="Load H3 text encoder", size=[360, 130])
     va = g.add("VAELoader", (x, y + 320), size=[360, 80])
     cond = g.add("MiniMaxH3ImageConditioning", (x + 410, y), size=[400, 200])
     g.nodes[cond]["widgets_values"] = ["", 0, 0]
     zo = g.add("ConditioningZeroOut", (x + 410, y + 260), size=[400, 60])
-    ks = g.add("KSampler", (x + 860, y), size=[340, 320], seed=42, control_after_generate="fixed")
     dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
     g.link(*prompt, cond, "prompt")
     g.link(te, "CLIP", cond, "clip")
@@ -1269,17 +1297,14 @@ def _lane_h3(g, x, y, img, prompt, until):
     g.link(*prompt, tc, "prompt")
     g.link(gs, "width", tc, "width")
     g.link(gs, "height", tc, "height")
-    mix, mm = add_match_mix(g, x + 860, y + 470, (cond, "positive"), (tc, "positive"), until)
-    g.link(un, "MODEL", ks, "model")
-    g.link(mix, "conditioning", ks, "positive")
-    g.link(zo, "CONDITIONING", ks, "negative")
-    g.link(cond, "LATENT", ks, "latent_image")
-    g.link(ks, "LATENT", dec, "samples")
+    ks, mm = add_strength_sampler(g, x + 860, y, (un, "MODEL"), (cond, "positive"), (tc, "positive"), (zo, "CONDITIONING"), (cond, "LATENT"), strength, 6, 1.0)
+    g.link(ks, "output", dec, "samples")
+    g.nodes[dec]["pos"] = [x + 860, y + 840]
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, cond, zo, ks, dec, tc, gs] + mm
+    return dec, [un, te, va, cond, zo, dec, tc, gs] + mm
 
 
-def _lane_qwen_edit(g, x, y, img, prompt, until):
+def _lane_qwen_edit(g, x, y, img, prompt, strength):
     un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="qwen_image_edit_2511_fp8mixed.safetensors")
     te = g.add("CLIPLoader", (x, y + 150), size=[360, 130], clip_name="qwen_2.5_vl_7b_fp8_scaled.safetensors",
                type="qwen_image")
@@ -1305,7 +1330,6 @@ def _lane_qwen_edit(g, x, y, img, prompt, until):
     mp = g.add("FluxKontextMultiReferenceLatentMethod", (x + 410, y + 530), size=[400, 80])
     mn = g.add("FluxKontextMultiReferenceLatentMethod", (x + 410, y + 650), size=[400, 80])
     enc = g.add("VAEEncode", (x + 410, y + 770), size=[400, 60])
-    ks = g.add("KSampler", (x + 860, y), size=[340, 320], seed=42, control_after_generate="fixed", steps=40, cfg=4.0)
     dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
     g.link(un, "MODEL", ms, "model")
     g.link(ms, "MODEL", cn, "model")
@@ -1324,17 +1348,14 @@ def _lane_qwen_edit(g, x, y, img, prompt, until):
                size=[400, 180])
     g.link(te, "CLIP", tc, "clip")
     g.link(*prompt, tc, "prompt")
-    mix, mm = add_match_mix(g, x + 860, y + 470, (mp, "CONDITIONING"), (tc, "CONDITIONING"), until)
-    g.link(lo, "MODEL", ks, "model")
-    g.link(mix, "conditioning", ks, "positive")
-    g.link(mn, "CONDITIONING", ks, "negative")
-    g.link(enc, "LATENT", ks, "latent_image")
-    g.link(ks, "LATENT", dec, "samples")
+    ks, mm = add_strength_sampler(g, x + 860, y, (lo, "MODEL"), (mp, "CONDITIONING"), (tc, "CONDITIONING"), (mn, "CONDITIONING"), (enc, "LATENT"), strength, 40, 4.0)
+    g.link(ks, "output", dec, "samples")
+    g.nodes[dec]["pos"] = [x + 860, y + 840]
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, ms, cn, lo, sc, pos, neg, mp, mn, enc, ks, dec, tc] + mm
+    return dec, [un, te, va, ms, cn, lo, sc, pos, neg, mp, mn, enc, dec, tc] + mm
 
 
-def _lane_qwen21(g, x, y, img, prompt, until):
+def _lane_qwen21(g, x, y, img, prompt, strength):
     un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="qwen_image_2.1_int8_convrot.safetensors")
     te = g.add("CLIPLoader", (x, y + 150), size=[360, 130], clip_name="qwen3vl_8b_int8_convrot.safetensors",
                type="qwen_image")
@@ -1347,7 +1368,6 @@ def _lane_qwen21(g, x, y, img, prompt, until):
                      f"{HF}/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors", "vae")])
     enc = g.add("TextEncodeQwenImage21", (x + 410, y), title="Qwen-Image 2.1: edit (resolution 0 = keep size)",
                 size=[400, 260])
-    ks = g.add("KSampler", (x + 860, y), size=[340, 320], seed=42, control_after_generate="fixed", steps=25)
     dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
     g.link(te, "CLIP", enc, "clip")
     g.link(va, "VAE", enc, "vae")
@@ -1357,17 +1377,14 @@ def _lane_qwen21(g, x, y, img, prompt, until):
                size=[400, 220])
     g.link(te, "CLIP", tc, "clip")
     g.link(*prompt, tc, "prompt")
-    mix, mm = add_match_mix(g, x + 860, y + 470, (enc, "positive"), (tc, "positive"), until)
-    g.link(un, "MODEL", ks, "model")
-    g.link(mix, "conditioning", ks, "positive")
-    g.link(enc, "negative", ks, "negative")
-    g.link(enc, "latent", ks, "latent_image")
-    g.link(ks, "LATENT", dec, "samples")
+    ks, mm = add_strength_sampler(g, x + 860, y, (un, "MODEL"), (enc, "positive"), (tc, "positive"), (enc, "negative"), (enc, "latent"), strength, 25, 1.0)
+    g.link(ks, "output", dec, "samples")
+    g.nodes[dec]["pos"] = [x + 860, y + 840]
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, enc, ks, dec, tc] + mm
+    return dec, [un, te, va, enc, dec, tc] + mm
 
 
-def _lane_flux3(g, x, y, img, prompt, until):
+def _lane_flux3(g, x, y, img, prompt, strength):
     un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="flux3-image-klein-int8-convrot.safetensors")
     _models(g, un, [("flux3-image-klein-int8-convrot.safetensors",
                      f"{FLUX3}/diffusion_models/flux3-image-klein-int8-convrot.safetensors", "diffusion_models")])
@@ -1381,7 +1398,6 @@ def _lane_flux3(g, x, y, img, prompt, until):
     pos = g.add("CLIPTextEncode", (x + 410, y), title="FLUX 3: positive", size=[400, 160])
     neg = g.add("CLIPTextEncode", (x + 410, y + 200), title="FLUX 3: negative (empty)", size=[400, 160])
     ref = g.add("ReferenceMultiLatent", (x + 410, y + 400), title="Set Reference Multi Latent", size=[400, 160])
-    ks = g.add("KSampler", (x + 860, y), size=[340, 320], seed=42, control_after_generate="fixed", steps=16, cfg=1.0)
     dec = g.add("VAEDecode", (x + 860, y + 370), size=[340, 60])
     g.link(*img, rs, "input")
     g.link(te, "CLIP", pos, "clip")
@@ -1391,17 +1407,14 @@ def _lane_flux3(g, x, y, img, prompt, until):
     g.link(neg, "CONDITIONING", ref, "negative")
     g.link(va, "VAE", ref, "vae")
     g.link(rs, "resized", ref, "images.image0")
-    mix, mm = add_match_mix(g, x + 860, y + 470, (ref, "positive"), (pos, "CONDITIONING"), until)
-    g.link(un, "MODEL", ks, "model")
-    g.link(mix, "conditioning", ks, "positive")
-    g.link(ref, "negative", ks, "negative")
-    g.link(ref, "empty_latent", ks, "latent_image")
-    g.link(ks, "LATENT", dec, "samples")
+    ks, mm = add_strength_sampler(g, x + 860, y, (un, "MODEL"), (ref, "positive"), (pos, "CONDITIONING"), (ref, "negative"), (ref, "empty_latent"), strength, 16, 1.0)
+    g.link(ks, "output", dec, "samples")
+    g.nodes[dec]["pos"] = [x + 860, y + 840]
     g.link(va, "VAE", dec, "vae")
-    return dec, [un, te, va, rs, pos, neg, ref, ks, dec] + mm
+    return dec, [un, te, va, rs, pos, neg, ref, dec] + mm
 
 
-def _lane_ideogram(g, x, y, img, prompt, until):
+def _lane_ideogram(g, x, y, img, prompt, strength):
     un = g.add("UNETLoader", (x, y), size=[360, 110], unet_name="ideogram_4.6_int8_convrot.safetensors")
     te = g.add("CLIPLoader", (x, y + 150), size=[360, 130], clip_name="qwen3vl_8b_int8_convrot.safetensors",
                type="ideogram4")
@@ -1425,9 +1438,10 @@ def _lane_ideogram(g, x, y, img, prompt, until):
     sch = g.add("Ideogram4Scheduler", (x + 860, y), title="Ideogram 4.6 schedule (12 steps)", size=[340, 220])
     sel = g.add("KSamplerSelect", (x + 860, y + 260), size=[340, 60])
     rn = g.add("RandomNoise", (x + 860, y + 360), size=[340, 90])
-    gd = g.add("BasicGuider", (x + 860, y + 490), size=[340, 60])
-    sa = g.add("SamplerCustomAdvanced", (x + 860, y + 590), size=[340, 130])
-    dec = g.add("VAEDecode", (x + 860, y + 760), size=[340, 60])
+    gd = g.add("DualCFGGuider", (x + 860, y + 490), title="Match Reference guider (strength = the slider)",
+               size=[340, 230])
+    sa = g.add("SamplerCustomAdvanced", (x + 860, y + 760), size=[340, 130])
+    dec = g.add("VAEDecode", (x + 860, y + 930), size=[340, 60])
     g.link(un, "MODEL", lo, "model")
     g.link(te, "CLIP", lo, "clip")
     g.link(*img, rs, "input")
@@ -1446,8 +1460,13 @@ def _lane_ideogram(g, x, y, img, prompt, until):
     g.link(gs, "width", sch, "width")
     g.link(gs, "height", sch, "height")
     g.link(un, "MODEL", gd, "model")
-    mix, mm = add_match_mix(g, x + 860, y + 870, (ref, "positive"), (enc, "CONDITIONING"), until)
-    g.link(mix, "conditioning", gd, "conditioning")
+    zo = g.add("ConditioningZeroOut", (x + 410, y + 880), title="negative (empty)", size=[400, 60])
+    g.link(enc, "CONDITIONING", zo, "conditioning")
+    g.link(ref, "positive", gd, "cond1")
+    g.link(enc, "CONDITIONING", gd, "cond2")
+    g.link(zo, "CONDITIONING", gd, "negative")
+    g.link(*strength, gd, "cfg_conds")
+    mm = [zo]
     g.link(rn, "NOISE", sa, "noise")
     g.link(gd, "GUIDER", sa, "guider")
     g.link(sel, "SAMPLER", sa, "sampler")
@@ -1459,10 +1478,10 @@ def _lane_ideogram(g, x, y, img, prompt, until):
 
 
 COMPARE_LANES = [
-    ("h3", "MiniMax H3-Image", _lane_h3, "#a1309b", 780),
+    ("h3", "MiniMax H3-Image", _lane_h3, "#a1309b", 920),
     ("qwen_edit_2511", "Qwen-Image-Edit-2511", _lane_qwen_edit, "#b06634", 1080),
-    ("qwen_image_21", "Qwen-Image 2.1", _lane_qwen21, "#8a6d1f", 780),
-    ("flux3_klein", "FLUX 3 Image Klein", _lane_flux3, "#2f6f4f", 780),
+    ("qwen_image_21", "Qwen-Image 2.1", _lane_qwen21, "#8a6d1f", 920),
+    ("flux3_klein", "FLUX 3 Image Klein", _lane_flux3, "#2f6f4f", 920),
     ("ideogram_46", "Ideogram 4.6 Dev", _lane_ideogram, "#2b5f8a", 1180),
 ]
 
@@ -1501,7 +1520,7 @@ def build_redraw_compare():
 
     y = 0
     for i, (key, label, fn, color, h) in enumerate(COMPARE_LANES):
-        dec, members = fn(g, 0, y, (mr, "reference"), (mr, "prompt"), (mr, "reference_until"))
+        dec, members = fn(g, 0, y, (mr, "reference"), (mr, "prompt"), (mr, "photo_strength"))
         sv = g.add("SaveImage", (1250, y), title=f"{label} redraw", size=[380, 420],
                    filename_prefix=f"craftlab/cmp_{key}_redraw")
         st = g.add("CraftLabShapeTrace", (1680, y), title=f"Shape Trace: {label}", size=[400, 300],

@@ -1233,30 +1233,29 @@ class CraftLabCompareSheet:
 
 
 class CraftLabMatchReference:
-    """Illustrator-style 'Match Reference Image' slider for any reference-editing model (H3, Qwen edit, FLUX 3,
-    Ideogram...). Wire `reference_until` into two ConditioningSetTimestepRange nodes: the conditioning WITH the
-    image runs from 0 to reference_until, the text-only conditioning from reference_until to 1, then combine.
-    Low values: the photo only sets the layout; the prompt decides the shapes and details."""
+    """Illustrator-style 'Match Reference Image' slider for any reference-editing model. Wire `photo_strength`
+    into DualCFGGuider's cfg_conds (style 'nested', cond1 = with the photo, cond2 = the prompt without it):
+    every step then blends the two, so 100 is a normal edit and lower values drift toward the prompt alone."""
 
     @classmethod
     def INPUT_TYPES(cls):
         from . import compare as cmp_
         return {"required": {
             "image": ("IMAGE",),
-            "match_reference": ("INT", {"default": 70, "min": 0, "max": 100, "step": 1, "display": "slider",
+            "match_reference": ("INT", {"default": 60, "min": 0, "max": 100, "step": 1, "display": "slider",
                                         "tooltip": "100 = faithful copy of the photo's details; 0 = the photo "
                                                    "only sets the layout"}),
             "style": (list(cmp_.STYLE_PRESETS.keys()) + ["custom"],
                       {"default": "geometric shapes (Illustrator prompt)"}),
             "custom_prompt": ("STRING", {"multiline": True, "default": "",
                                          "tooltip": "used when style = custom; otherwise appended to the preset"}),
-            "simplify_reference": ("BOOLEAN", {"default": True,
+            "simplify_reference": ("BOOLEAN", {"default": False,
                                                "tooltip": "soften the photo the model sees as the slider goes "
                                                           "down, so it can't copy fine texture"}),
         }}
 
     RETURN_TYPES = ("IMAGE", "STRING", "FLOAT", "STRING")
-    RETURN_NAMES = ("reference", "prompt", "reference_until", "info")
+    RETURN_NAMES = ("reference", "prompt", "photo_strength", "info")
     FUNCTION = "run"
     CATEGORY = CAT
 
@@ -1270,10 +1269,12 @@ class CraftLabMatchReference:
             prompt = extra or cmp_.STYLE_PRESETS["faithful line art"]
         else:
             prompt = cmp_.STYLE_PRESETS[style] + (" " + extra if extra else "")
-        until = cmp_.reference_steps(match_reference)
-        info = (f"match {match_reference}: the photo guides the first {until * 100:.0f}% of the steps, the prompt "
-                f"alone the rest" + ("; reference softened" if simplify_reference and match_reference < 100 else ""))
-        return (_to_image(imgs), prompt, until, info)
+        w = cmp_.photo_strength(match_reference)
+        info = (f"match {match_reference}: each step = prompt-only + {w:.2f} x (with-photo - prompt-only). "
+                + ("A normal, faithful edit." if w >= 0.999 else
+                   "Lower = looser; the prompt's style takes over.")
+                + (" Reference softened." if simplify_reference and match_reference < 100 else ""))
+        return (_to_image(imgs), prompt, w, info)
 
 
 class CraftLabMatchMix:

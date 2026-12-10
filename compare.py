@@ -111,9 +111,9 @@ STYLE_PRESETS = {
 }
 
 
-def reference_steps(match: float, floor: float = 0.2) -> float:
-    """Fraction of sampling (from the start) during which the model sees the reference image.
-    100 -> 1.0 (all steps, a faithful edit). 0 -> `floor` (only the first steps: the layout, nothing else)."""
+def photo_strength(match: float, floor: float = 0.1) -> float:
+    """Slider 0-100 -> how strongly the photo pulls each sampling step (DualCFGGuider cfg_conds, nested mode).
+    100 -> 1.0: exactly a normal edit. 0 -> `floor`: the photo is only a faint hint; the prompt decides."""
     m = min(max(match / 100.0, 0.0), 1.0)
     return round(floor + (1.0 - floor) * m, 3)
 

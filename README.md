@@ -73,15 +73,21 @@ Tracing a shaded photo directly can never get Illustrator-clean results. The red
 
 ## Match Reference slider (like Illustrator's "Match Reference Image")
 
-**CraftLab ⇄ Match Reference** sits between your photo and the redraw model in Concept to Vector and in the model comparison. It has a 0–100 slider and a style preset:
+**CraftLab ⇄ Match Reference** sits between your photo and the redraw model in Concept to Vector and in the model comparison. It has a 0–100 slider (`match_reference`) and a style preset.
 
-- **100**: the photo guides every sampling step, giving a faithful copy of every detail.
-- **Lower**: the photo guides only the first part of the steps (where the layout forms); after that the model follows the prompt alone, so details become the prompt's style. At 0 the photo still sets the first 20% (the layout). The photo the model sees is also softened as the slider goes down, so it can't copy fine texture. Turn off `simplify_reference` to stop that.
+At every sampling step the model makes two predictions: one **with your photo** and one from the **prompt alone**. The slider sets the blend, and the model's usual CFG is applied on top:
+
+`step = prompt_only + strength × (with_photo − prompt_only)`, with strength going from 0.1 (slider 0) to 1.0 (slider 100)
+
+- **100**: exactly a normal edit, faithful to the photo.
+- **Lower**: the result drifts smoothly toward the prompt's style. The layout survives longest, then details are reinterpreted.
+- **0**: the photo is only a faint hint.
+
+It uses ComfyUI's own `DualCFGGuider` in *nested* mode (cond1 = with photo, cond2 = prompt only), so it works with every editing model. Each step runs the model three times, so a redraw takes about 2–3× longer. `simplify_reference` (off by default) also softens the photo the model sees.
+
 - **Style**: *geometric shapes (Illustrator prompt)* is the default ("Create a stark black and white graphic made entirely of solid geometric shapes with hard edges, flat fills, and strong contrast between positive and negative space."). The others are *faithful line art*, *bold stencil* and *custom*; text in `custom_prompt` is added to a preset.
 
-Each model has a **Match Reference Mix** node with no settings of its own. It takes the model's conditioning with the photo and the same prompt encoded without the photo, and gives the first to steps 0 → slider and the second to slider → end. It writes the same step-range keys as ComfyUI's own `ConditioningSetTimestepRange`, so it works with any reference-editing model. 60–80 is a good starting range.
-
-**Where's the slider?** It's `match_reference` on the **◀ MATCH REFERENCE SLIDER** node at the far left, under your photo. In ComfyUI's newer node style it can show as a number box with − / +. Drag it sideways or type a value from 0 to 100. If the node shows red as missing, ComfyUI wasn't restarted after the update. New nodes only load at server start, so restart ComfyUI completely, then reload the workflow from Templates.
+**Where's the slider?** It's `match_reference` on the **◀ MATCH REFERENCE SLIDER** node at the far left, under your photo. In ComfyUI's newer node style it can show as a number box with − / +; drag it sideways or type 0–100. If the node shows red as missing, restart ComfyUI completely (new nodes only load at server start), then reload the workflow from Templates.
 
 ## Which redraw model is best? (`craftlab_redraw_model_compare`)
 
