@@ -27,6 +27,7 @@ After the one-time model downloads, nothing runs in the cloud.
 - **craftlab_shape_trace.json**: Illustrator-style shape tracing (see below).
 - **craftlab_concept_to_vector.json**: AI redraw + shape trace, for photos, plus every element separately (see below).
 - **craftlab_auto_elements_to_vector.json**: identify every element automatically, one vector per element (see below).
+- **craftlab_redraw_model_compare.json**: the same photo redrawn by five local models, each shape-traced, side by side (see below).
 
 Every finished file lands in `ComfyUI/output/craftlab/`.
 To skip a branch you don't need, select its group and press **Ctrl+B** (bypass).
@@ -69,6 +70,20 @@ Thin line elements such as orbit paths depend on SAM 3. If one comes back empty,
 This follows the same idea as Illustrator's **Concept to Vector**: first an AI *redraws* the photo as clean flat art, then the redraw is traced. MiniMax H3-Image (edit mode) turns the photo into pure black-and-white line art with the same layout; then Shape Trace vectorises it at 2× (real circles, rectangles and polygons, smooth Béziers, small text and grids kept). A second row traces the original photo directly with the **adaptive** threshold (no AI), for comparison. Generative redraws vary, so try 2–3 seeds and keep the best.
 
 Tracing a shaded photo directly can never get Illustrator-clean results. The redraw step is what produces constant-width lines and legible small text. On already-clean art, Shape Trace matches Illustrator's own output closely (96% overlap in testing).
+
+## Which redraw model is best? (`craftlab_redraw_model_compare`)
+
+One photo, one shared instruction, five local image models. Each one redraws the photo as black-and-white line art, each redraw is shape-traced the same way, and two **Compare Sheets** lay out the redraws and the traces side by side. The sheets show a *grey pixels* score (lower = a cleaner two-tone redraw) and the trace's anchor count (fewer = smoother vectors). A sixth cell traces the photo directly with no AI, as a baseline. Every redraw (`cmp_<model>_redraw_*.png`) and every SVG (`cmp_<model>_*.svg`) is saved.
+
+| lane | graph (from Comfy-Org's official template) | licence |
+|---|---|---|
+| MiniMax H3-Image | `MiniMaxH3ImageConditioning`, 6 steps | MiniMax licence (commercial use of outputs needs a MiniMax licence) |
+| Qwen-Image-Edit-2511 | `TextEncodeQwenImageEditPlus`, AuraFlow shift 3.1, CFGNorm, 40 steps cfg 4 (Lightning LoRA bypassed: 4 steps cfg 1) | Apache 2.0 |
+| Qwen-Image 2.1 | `TextEncodeQwenImage21` (resolution 0 = keep size), 25 steps cfg 1 | research licence; commercial use needs separate permission |
+| FLUX 3 Image Klein (base) | `ReferenceMultiLatent`, 50 steps cfg 3.5 | FLUX Kommunity: free commercial use under $5M/yr revenue |
+| Ideogram 4.6 Dev | Magic Prompt (instruction → JSON caption) → `ReferenceMultiLatent` → `Ideogram4Scheduler` 12 steps | free commercial use under $1M/yr revenue; gated download |
+
+The model downloads are listed in the workflow's second note. **Skip a model you don't have**: right-click its group → *Set Group Nodes to Never* (Ctrl+M). Its cell then reads "not run" and the rest still runs. Ideogram 4.6 needs ComfyUI 0.48 or newer. Seeds are fixed at 42 so reruns compare fairly. Generative redraws vary, so judge on 2–3 seeds, and zoom in: a model that invents details is worse than one that leaves a little grey.
 
 ## Pick elements → vector (`craftlab_sam3_elements_to_vector`, `craftlab_sam2_elements_to_vector`)
 
@@ -199,6 +214,7 @@ If you're short on memory:
 
 - CraftLab code: MIT (see LICENSE).
 - **MiniMax H3-Image**: open weights under MiniMax's licence. ComfyUI's H3 docs note that commercial use of locally generated outputs requires a MiniMax commercial licence. Read the model card's licence before selling.
+- Redraw models in the comparison workflow: Qwen-Image-Edit-2511 Apache 2.0; Qwen-Image 2.1 research licence (commercial use needs permission); FLUX 3 Image Klein free commercial use under $5M/yr revenue; Ideogram 4.6 Dev free commercial use under $1M/yr revenue.
 - BiRefNet: MIT. Depth-Anything-V2-**Small**: Apache-2.0. Base/Large: CC-BY-NC-4.0 (non-commercial).
 - potrace: GPL (it runs as a separate program; that's fine for personal or business use of its output).
 

@@ -1,0 +1,5273 @@
+{
+ "id": "1141574a-cad8-4941-84fe-66326ca2c270",
+ "revision": 0,
+ "last_node_id": 87,
+ "last_link_id": 129,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "MarkdownNote",
+   "pos": [
+    -1300,
+    -40
+   ],
+   "size": [
+    560,
+    1060
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "# CraftLab - which redraw model is best for *your* art?\n\nThe same photo and the same instruction go through up to five local image models. Each redraw is\nshape-traced the same way, and two **Compare Sheets** lay the results side by side\n(`craftlab/compare_redraws_*.png`, `craftlab/compare_traces_*.png`).\nEvery redraw is saved (`craftlab/cmp_<model>_redraw_*.png`) and every trace is saved as SVG\n(`craftlab/cmp_<model>_*.svg`), so you can open the winner straight in XCS / LightBurn / Illustrator.\n\n**How to read the sheets**\n* *grey pixels* - share of pixels that are neither black nor white. Lower = a cleaner two-tone redraw.\n* *anchors* - fewer anchors for the same detail = smoother, more Illustrator-like vectors.\n* Most important: zoom in. Did the model keep the layout, the small text, the binary digits, the\n  satellite panels? A model that invents details is worse than one that leaves a little grey.\n\n**Skip a model you have not downloaded:** right-click its group → *Set Group Nodes to Never* (or select\nthe group and press Ctrl+M). Its cell then shows \"not run\"; everything else still runs.\nThe models run one after another; ComfyUI swaps them in and out of your 24 GB card.\n\n| lane | size / speed | licence (check before selling) |\n|---|---|---|\n| MiniMax H3-Image | 6 steps, fastest | MiniMax licence |\n| Qwen-Image-Edit-2511 | 20B, 40 steps (4 with Lightning LoRA) | Apache 2.0 |\n| Qwen-Image 2.1 | 7B, 25 steps | research licence, commercial use needs separate permission |\n| FLUX 3 Image Klein | 5.6B, 50 steps | FLUX Kommunity: free commercial use under $5M/yr revenue |\n| Ideogram 4.6 Dev | 9.3B, 12 steps | free commercial use under $1M/yr revenue; gated download |\n\nEdit the instruction once in **Redraw instruction (shared)**. Seeds are fixed (42) so reruns are\ncomparable; change the seed on a lane's sampler to try another variation.\nNeeds a recent ComfyUI (0.48+ for Ideogram 4.6).\n"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "MarkdownNote",
+   "pos": [
+    -1300,
+    1080
+   ],
+   "size": [
+    560,
+    900
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "## Model files (put in ComfyUI/models/...)\n\n**MiniMax H3-Image** - the same files as the other CraftLab workflows.\n\n**Qwen-Image-Edit-2511** - huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI (split_files)\n* diffusion_models/`qwen_image_edit_2511_fp8mixed.safetensors` (or the bf16 file - 41 GB, too big for 24 GB)\n* text_encoders/`qwen_2.5_vl_7b_fp8_scaled.safetensors`, vae/`qwen_image_vae.safetensors`\n* optional loras/`Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors` (lightx2v) - un-bypass\n  the LoRA node, then set the sampler to 4 steps, cfg 1.\n\n**Qwen-Image 2.1** - huggingface.co/Comfy-Org/Qwen-Image-2.1\n* diffusion_models/`qwen_image_2.1_int8_convrot.safetensors`\n* text_encoders/`qwen3vl_8b_int8_convrot.safetensors` (shared with Ideogram)\n* vae/`qwen_image_2.1_vae_bf16.safetensors`\n\n**FLUX 3 Image Klein** - open the *FLUX 3 Image Klein: Image Edit* template once; it lists the downloads:\n* diffusion_models/`flux3-image-klein-base-int8-convrot.safetensors`\n* text_encoders/`qwen3vl_4b_int8_convrot.safetensors`, vae/`flux2-vae.safetensors`\n\n**Ideogram 4.6 Dev** - huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy (accept the terms first)\n* diffusion_models/`ideogram_4.6_int8_convrot.safetensors`\n* loras/`qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors`\n* text_encoders/`qwen3vl_8b_int8_convrot.safetensors`, vae/`flux2-vae.safetensors`\n"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "LoadImage",
+   "pos": [
+    -700,
+    -40
+   ],
+   "size": [
+    480,
+    500
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "your_photo.png",
+    "image"
+   ]
+  },
+  {
+   "id": 4,
+   "type": "CraftLabResize",
+   "pos": [
+    -700,
+    520
+   ],
+   "size": [
+    480,
+    110
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      2,
+      3,
+      10,
+      28,
+      55,
+      70,
+      93
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabResize"
+   },
+   "widgets_values": [
+    1.5,
+    32
+   ],
+   "title": "CraftLab Resize to Megapixels"
+  },
+  {
+   "id": 5,
+   "type": "PrimitiveStringMultiline",
+   "pos": [
+    -700,
+    690
+   ],
+   "size": [
+    480,
+    360
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "STRING",
+     "name": "STRING",
+     "type": "STRING",
+     "links": [
+      7,
+      35,
+      56,
+      73,
+      97
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PrimitiveStringMultiline"
+   },
+   "widgets_values": [
+    "Redraw the input image as clean black and white vector line art for laser engraving: only pure black and pure white, no grey, no shading, no gradients, no texture, no metallic reflections. Keep every element of the design in the same position and size: all lines, shapes, symbols, small details and text. Crisp uniform line weights, perfectly round circles, straight lines kept straight, clean sharp edges, solid black fills where the original has dark recessed areas, white where it has raised metal. Flat graphic style, plain white background outside the design."
+   ],
+   "title": "Redraw instruction (shared by every model)"
+  },
+  {
+   "id": 6,
+   "type": "CraftLabCompareSheet",
+   "pos": [
+    2600,
+    0
+   ],
+   "size": [
+    380,
+    560
+   ],
+   "flags": {},
+   "order": 77,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image_1",
+     "name": "image_1",
+     "type": "IMAGE",
+     "link": 2,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_2",
+     "name": "image_2",
+     "type": "IMAGE",
+     "link": 22,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_3",
+     "name": "image_3",
+     "type": "IMAGE",
+     "link": 50,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_4",
+     "name": "image_4",
+     "type": "IMAGE",
+     "link": 67,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_5",
+     "name": "image_5",
+     "type": "IMAGE",
+     "link": 88,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_6",
+     "name": "image_6",
+     "type": "IMAGE",
+     "link": 121,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_1",
+     "name": "note_1",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_2",
+     "name": "note_2",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_3",
+     "name": "note_3",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_4",
+     "name": "note_4",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_5",
+     "name": "note_5",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_6",
+     "name": "note_6",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "sheet",
+     "name": "sheet",
+     "type": "IMAGE",
+     "links": [
+      124,
+      125
+     ]
+    },
+    {
+     "localized_name": "summary",
+     "name": "summary",
+     "type": "STRING",
+     "links": [
+      126
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabCompareSheet"
+   },
+   "widgets_values": [
+    "Original photo\nMiniMax H3-Image\nQwen-Image-Edit-2511\nQwen-Image 2.1\nFLUX 3 Image Klein\nIdeogram 4.6 Dev",
+    6,
+    3,
+    512,
+    true
+   ],
+   "title": "Compare: redraws"
+  },
+  {
+   "id": 7,
+   "type": "CraftLabCompareSheet",
+   "pos": [
+    2600,
+    640
+   ],
+   "size": [
+    380,
+    560
+   ],
+   "flags": {},
+   "order": 80,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image_1",
+     "name": "image_1",
+     "type": "IMAGE",
+     "link": 5,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_2",
+     "name": "image_2",
+     "type": "IMAGE",
+     "link": 23,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_3",
+     "name": "image_3",
+     "type": "IMAGE",
+     "link": 51,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_4",
+     "name": "image_4",
+     "type": "IMAGE",
+     "link": 68,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_5",
+     "name": "image_5",
+     "type": "IMAGE",
+     "link": 89,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_6",
+     "name": "image_6",
+     "type": "IMAGE",
+     "link": 122,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_1",
+     "name": "note_1",
+     "type": "STRING",
+     "link": 6,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_2",
+     "name": "note_2",
+     "type": "STRING",
+     "link": 24,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_3",
+     "name": "note_3",
+     "type": "STRING",
+     "link": 52,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_4",
+     "name": "note_4",
+     "type": "STRING",
+     "link": 69,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_5",
+     "name": "note_5",
+     "type": "STRING",
+     "link": 90,
+     "shape": 7
+    },
+    {
+     "localized_name": "note_6",
+     "name": "note_6",
+     "type": "STRING",
+     "link": 123,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "sheet",
+     "name": "sheet",
+     "type": "IMAGE",
+     "links": [
+      127,
+      128
+     ]
+    },
+    {
+     "localized_name": "summary",
+     "name": "summary",
+     "type": "STRING",
+     "links": [
+      129
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabCompareSheet"
+   },
+   "widgets_values": [
+    "Photo traced directly (no AI)\nMiniMax H3-Image\nQwen-Image-Edit-2511\nQwen-Image 2.1\nFLUX 3 Image Klein\nIdeogram 4.6 Dev",
+    6,
+    3,
+    512,
+    false
+   ],
+   "title": "Compare: shape traces"
+  },
+  {
+   "id": 8,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    2600,
+    1320
+   ],
+   "size": [
+    400,
+    760
+   ],
+   "flags": {},
+   "order": 26,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      4
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      5
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      6
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "black_and_white",
+    0.4,
+    "adaptive",
+    0.04,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    2,
+    100.0
+   ],
+   "title": "Baseline: trace the photo (no AI)"
+  },
+  {
+   "id": 9,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    2600,
+    2130
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 33,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 4
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/cmp_photo_direct"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 10,
+   "type": "UNETLoader",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      12
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "widgets_values": [
+    "minimax_h3_image_pruned_int8_convrot.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 11,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    150
+   ],
+   "size": [
+    360,
+    130
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      8
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader"
+   },
+   "widgets_values": [
+    "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+    "minimax",
+    "default"
+   ],
+   "title": "Load H3 text encoder"
+  },
+  {
+   "id": 12,
+   "type": "VAELoader",
+   "pos": [
+    0,
+    320
+   ],
+   "size": [
+    360,
+    80
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      9,
+      17
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader"
+   },
+   "widgets_values": [
+    "minimax_h3_image_vae_fp16.safetensors"
+   ]
+  },
+  {
+   "id": 13,
+   "type": "MiniMaxH3ImageConditioning",
+   "pos": [
+    410,
+    0
+   ],
+   "size": [
+    400,
+    200
+   ],
+   "flags": {},
+   "order": 27,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 8
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 9,
+     "shape": 7
+    },
+    {
+     "localized_name": "image_1",
+     "name": "images.image_1",
+     "type": "IMAGE",
+     "link": 10,
+     "shape": 7
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      11,
+      13
+     ]
+    },
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      15
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "MiniMaxH3ImageConditioning"
+   },
+   "widgets_values": [
+    "",
+    0,
+    0
+   ]
+  },
+  {
+   "id": 14,
+   "type": "ConditioningZeroOut",
+   "pos": [
+    410,
+    260
+   ],
+   "size": [
+    400,
+    60
+   ],
+   "flags": {},
+   "order": 34,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 11
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      14
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ConditioningZeroOut"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 15,
+   "type": "KSampler",
+   "pos": [
+    860,
+    0
+   ],
+   "size": [
+    340,
+    320
+   ],
+   "flags": {},
+   "order": 42,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 12
+    },
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 13
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 14
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 15
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      16
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler"
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    6,
+    1,
+    "euler",
+    "simple",
+    1
+   ]
+  },
+  {
+   "id": 16,
+   "type": "VAEDecode",
+   "pos": [
+    860,
+    370
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 49,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 16
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 17
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      18,
+      19,
+      22
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 17,
+   "type": "SaveImage",
+   "pos": [
+    1250,
+    0
+   ],
+   "size": [
+    380,
+    420
+   ],
+   "flags": {},
+   "order": 56,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 18
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/cmp_h3_redraw"
+   ],
+   "title": "MiniMax H3-Image redraw"
+  },
+  {
+   "id": 18,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    1680,
+    0
+   ],
+   "size": [
+    400,
+    300
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 57,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 19
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      20
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      21,
+      23
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      24
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "black_and_white",
+    0.5,
+    "global",
+    0.04,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    2,
+    100.0
+   ],
+   "title": "Shape Trace: MiniMax H3-Image"
+  },
+  {
+   "id": 19,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    1680,
+    60
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 64,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 20
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/cmp_h3"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 20,
+   "type": "PreviewImage",
+   "pos": [
+    1680,
+    190
+   ],
+   "size": [
+    400,
+    360
+   ],
+   "flags": {},
+   "order": 65,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 21
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "MiniMax H3-Image traced"
+  },
+  {
+   "id": 21,
+   "type": "UNETLoader",
+   "pos": [
+    0,
+    760
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      25
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "widgets_values": [
+    "qwen_image_edit_2511_fp8mixed.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 22,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    910
+   ],
+   "size": [
+    360,
+    130
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      29,
+      32
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "models": [
+     {
+      "name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "directory": "text_encoders"
+     }
+    ]
+   },
+   "widgets_values": [
+    "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+    "qwen_image",
+    "default"
+   ]
+  },
+  {
+   "id": 23,
+   "type": "VAELoader",
+   "pos": [
+    0,
+    1080
+   ],
+   "size": [
+    360,
+    80
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      30,
+      33,
+      39,
+      45
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "models": [
+     {
+      "name": "qwen_image_vae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+      "directory": "vae"
+     }
+    ]
+   },
+   "widgets_values": [
+    "qwen_image_vae.safetensors"
+   ]
+  },
+  {
+   "id": 24,
+   "type": "ModelSamplingAuraFlow",
+   "pos": [
+    0,
+    1200
+   ],
+   "size": [
+    360,
+    60
+   ],
+   "flags": {},
+   "order": 22,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 25
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      26
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ModelSamplingAuraFlow"
+   },
+   "widgets_values": [
+    3.1
+   ]
+  },
+  {
+   "id": 25,
+   "type": "CFGNorm",
+   "pos": [
+    0,
+    1300
+   ],
+   "size": [
+    360,
+    80
+   ],
+   "flags": {},
+   "order": 32,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 26
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "patched_model",
+     "name": "patched_model",
+     "type": "MODEL",
+     "links": [
+      27
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CFGNorm"
+   },
+   "widgets_values": [
+    1,
+    false
+   ]
+  },
+  {
+   "id": 26,
+   "type": "LoraLoaderModelOnly",
+   "pos": [
+    0,
+    1420
+   ],
+   "size": [
+    360,
+    100
+   ],
+   "flags": {},
+   "order": 41,
+   "mode": 4,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 27
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      40
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoraLoaderModelOnly",
+    "models": [
+     {
+      "name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+      "url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+      "directory": "loras"
+     }
+    ]
+   },
+   "widgets_values": [
+    "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+    1.0
+   ],
+   "title": "Lightning 4-step LoRA (bypassed - see note)"
+  },
+  {
+   "id": 27,
+   "type": "FluxKontextImageScale",
+   "pos": [
+    410,
+    760
+   ],
+   "size": [
+    400,
+    50
+   ],
+   "flags": {},
+   "order": 28,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 28
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      31,
+      34,
+      38
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "FluxKontextImageScale"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 28,
+   "type": "TextEncodeQwenImageEditPlus",
+   "pos": [
+    410,
+    850
+   ],
+   "size": [
+    400,
+    180
+   ],
+   "flags": {},
+   "order": 35,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 29
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 30,
+     "shape": 7
+    },
+    {
+     "localized_name": "image1",
+     "name": "image1",
+     "type": "IMAGE",
+     "link": 31,
+     "shape": 7
+    },
+    {
+     "localized_name": "image2",
+     "name": "image2",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "image3",
+     "name": "image3",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 35
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      36
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImageEditPlus"
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "Qwen edit: positive"
+  },
+  {
+   "id": 29,
+   "type": "TextEncodeQwenImageEditPlus",
+   "pos": [
+    410,
+    1070
+   ],
+   "size": [
+    400,
+    180
+   ],
+   "flags": {},
+   "order": 36,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 32
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 33,
+     "shape": 7
+    },
+    {
+     "localized_name": "image1",
+     "name": "image1",
+     "type": "IMAGE",
+     "link": 34,
+     "shape": 7
+    },
+    {
+     "localized_name": "image2",
+     "name": "image2",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "image3",
+     "name": "image3",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      37
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImageEditPlus"
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "Qwen edit: negative (empty)"
+  },
+  {
+   "id": 30,
+   "type": "FluxKontextMultiReferenceLatentMethod",
+   "pos": [
+    410,
+    1290
+   ],
+   "size": [
+    400,
+    80
+   ],
+   "flags": {},
+   "order": 43,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 36
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      41
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "FluxKontextMultiReferenceLatentMethod"
+   },
+   "widgets_values": [
+    "index_timestep_zero"
+   ]
+  },
+  {
+   "id": 31,
+   "type": "FluxKontextMultiReferenceLatentMethod",
+   "pos": [
+    410,
+    1410
+   ],
+   "size": [
+    400,
+    80
+   ],
+   "flags": {},
+   "order": 44,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 37
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      42
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "FluxKontextMultiReferenceLatentMethod"
+   },
+   "widgets_values": [
+    "index_timestep_zero"
+   ]
+  },
+  {
+   "id": 32,
+   "type": "VAEEncode",
+   "pos": [
+    410,
+    1530
+   ],
+   "size": [
+    400,
+    60
+   ],
+   "flags": {},
+   "order": 37,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "pixels",
+     "name": "pixels",
+     "type": "IMAGE",
+     "link": 38
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 39
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      43
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEEncode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 33,
+   "type": "KSampler",
+   "pos": [
+    860,
+    760
+   ],
+   "size": [
+    340,
+    320
+   ],
+   "flags": {},
+   "order": 50,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 40
+    },
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 41
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 42
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 43
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      44
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler"
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    40,
+    4.0,
+    "euler",
+    "simple",
+    1
+   ]
+  },
+  {
+   "id": 34,
+   "type": "VAEDecode",
+   "pos": [
+    860,
+    1130
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 58,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 44
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 45
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      46,
+      47,
+      50
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 35,
+   "type": "SaveImage",
+   "pos": [
+    1250,
+    760
+   ],
+   "size": [
+    380,
+    420
+   ],
+   "flags": {},
+   "order": 66,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 46
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/cmp_qwen_edit_2511_redraw"
+   ],
+   "title": "Qwen-Image-Edit-2511 redraw"
+  },
+  {
+   "id": 36,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    1680,
+    760
+   ],
+   "size": [
+    400,
+    300
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 67,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 47
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      48
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      49,
+      51
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      52
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "black_and_white",
+    0.5,
+    "global",
+    0.04,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    2,
+    100.0
+   ],
+   "title": "Shape Trace: Qwen-Image-Edit-2511"
+  },
+  {
+   "id": 37,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    1680,
+    820
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 71,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 48
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/cmp_qwen_edit_2511"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 38,
+   "type": "PreviewImage",
+   "pos": [
+    1680,
+    950
+   ],
+   "size": [
+    400,
+    360
+   ],
+   "flags": {},
+   "order": 72,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 49
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Qwen-Image-Edit-2511 traced"
+  },
+  {
+   "id": 39,
+   "type": "UNETLoader",
+   "pos": [
+    0,
+    1920
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      57
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader",
+    "models": [
+     {
+      "name": "qwen_image_2.1_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+      "directory": "diffusion_models"
+     }
+    ]
+   },
+   "widgets_values": [
+    "qwen_image_2.1_int8_convrot.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 40,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    2070
+   ],
+   "size": [
+    360,
+    130
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      53
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "models": [
+     {
+      "name": "qwen3vl_8b_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "directory": "text_encoders"
+     }
+    ]
+   },
+   "widgets_values": [
+    "qwen3vl_8b_int8_convrot.safetensors",
+    "qwen_image",
+    "default"
+   ]
+  },
+  {
+   "id": 41,
+   "type": "VAELoader",
+   "pos": [
+    0,
+    2240
+   ],
+   "size": [
+    360,
+    80
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      54,
+      62
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "models": [
+     {
+      "name": "qwen_image_2.1_vae_bf16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors",
+      "directory": "vae"
+     }
+    ]
+   },
+   "widgets_values": [
+    "qwen_image_2.1_vae_bf16.safetensors"
+   ]
+  },
+  {
+   "id": 42,
+   "type": "TextEncodeQwenImage21",
+   "pos": [
+    410,
+    1920
+   ],
+   "size": [
+    400,
+    260
+   ],
+   "flags": {},
+   "order": 29,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 53
+    },
+    {
+     "localized_name": "image_1",
+     "name": "images.image_1",
+     "type": "IMAGE",
+     "link": 55,
+     "shape": 7
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 54,
+     "shape": 7
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 56
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      58
+     ]
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      59
+     ]
+    },
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      60
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImage21"
+   },
+   "widgets_values": [
+    "",
+    "",
+    0
+   ],
+   "title": "Qwen-Image 2.1: edit (resolution 0 = keep size)"
+  },
+  {
+   "id": 43,
+   "type": "KSampler",
+   "pos": [
+    860,
+    1920
+   ],
+   "size": [
+    340,
+    320
+   ],
+   "flags": {},
+   "order": 38,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 57
+    },
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 58
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 59
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 60
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      61
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler"
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    25,
+    1,
+    "euler",
+    "simple",
+    1
+   ]
+  },
+  {
+   "id": 44,
+   "type": "VAEDecode",
+   "pos": [
+    860,
+    2290
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 45,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 61
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 62
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      63,
+      64,
+      67
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 45,
+   "type": "SaveImage",
+   "pos": [
+    1250,
+    1920
+   ],
+   "size": [
+    380,
+    420
+   ],
+   "flags": {},
+   "order": 51,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 63
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/cmp_qwen_image_21_redraw"
+   ],
+   "title": "Qwen-Image 2.1 redraw"
+  },
+  {
+   "id": 46,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    1680,
+    1920
+   ],
+   "size": [
+    400,
+    300
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 52,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 64
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      65
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      66,
+      68
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      69
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "black_and_white",
+    0.5,
+    "global",
+    0.04,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    2,
+    100.0
+   ],
+   "title": "Shape Trace: Qwen-Image 2.1"
+  },
+  {
+   "id": 47,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    1680,
+    1980
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 59,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 65
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/cmp_qwen_image_21"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 48,
+   "type": "PreviewImage",
+   "pos": [
+    1680,
+    2110
+   ],
+   "size": [
+    400,
+    360
+   ],
+   "flags": {},
+   "order": 60,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 66
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Qwen-Image 2.1 traced"
+  },
+  {
+   "id": 49,
+   "type": "UNETLoader",
+   "pos": [
+    0,
+    2680
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      78
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "widgets_values": [
+    "flux3-image-klein-base-int8-convrot.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 50,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    2830
+   ],
+   "size": [
+    360,
+    130
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      71,
+      72
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader"
+   },
+   "widgets_values": [
+    "qwen3vl_4b_int8_convrot.safetensors",
+    "flux3",
+    "default"
+   ]
+  },
+  {
+   "id": 51,
+   "type": "VAELoader",
+   "pos": [
+    0,
+    3000
+   ],
+   "size": [
+    360,
+    80
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      76,
+      83
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "models": [
+     {
+      "name": "flux2-vae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+      "directory": "vae"
+     }
+    ]
+   },
+   "widgets_values": [
+    "flux2-vae.safetensors"
+   ]
+  },
+  {
+   "id": 52,
+   "type": "ResizeImageMaskNode",
+   "pos": [
+    0,
+    3120
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 30,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "input",
+     "name": "input",
+     "type": "*",
+     "link": 70
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "resized",
+     "name": "resized",
+     "type": "IMAGE",
+     "links": [
+      77
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ResizeImageMaskNode"
+   },
+   "widgets_values": [
+    "stretch to multiple",
+    32,
+    "lanczos"
+   ],
+   "title": "Snap to a multiple of 32"
+  },
+  {
+   "id": 53,
+   "type": "CLIPTextEncode",
+   "pos": [
+    410,
+    2680
+   ],
+   "size": [
+    400,
+    160
+   ],
+   "flags": {},
+   "order": 23,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 71
+    },
+    {
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "widget": {
+      "name": "text"
+     },
+     "link": 73
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      74
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "FLUX 3: positive"
+  },
+  {
+   "id": 54,
+   "type": "CLIPTextEncode",
+   "pos": [
+    410,
+    2880
+   ],
+   "size": [
+    400,
+    160
+   ],
+   "flags": {},
+   "order": 24,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 72
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      75
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "FLUX 3: negative (empty)"
+  },
+  {
+   "id": 55,
+   "type": "ReferenceMultiLatent",
+   "pos": [
+    410,
+    3080
+   ],
+   "size": [
+    400,
+    160
+   ],
+   "flags": {},
+   "order": 39,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 74
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 75,
+     "shape": 7
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 76,
+     "shape": 7
+    },
+    {
+     "localized_name": "image0",
+     "name": "images.image0",
+     "type": "IMAGE",
+     "link": 77,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      79
+     ]
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      80
+     ]
+    },
+    {
+     "localized_name": "empty_latent",
+     "name": "empty_latent",
+     "type": "LATENT",
+     "links": [
+      81
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ReferenceMultiLatent"
+   },
+   "widgets_values": [
+    "keep resolution"
+   ],
+   "title": "Set Reference Multi Latent"
+  },
+  {
+   "id": 56,
+   "type": "KSampler",
+   "pos": [
+    860,
+    2680
+   ],
+   "size": [
+    340,
+    320
+   ],
+   "flags": {},
+   "order": 46,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 78
+    },
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 79
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 80
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 81
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      82
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler"
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    50,
+    3.5,
+    "euler",
+    "simple",
+    1
+   ]
+  },
+  {
+   "id": 57,
+   "type": "VAEDecode",
+   "pos": [
+    860,
+    3050
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 53,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 82
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 83
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      84,
+      85,
+      88
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 58,
+   "type": "SaveImage",
+   "pos": [
+    1250,
+    2680
+   ],
+   "size": [
+    380,
+    420
+   ],
+   "flags": {},
+   "order": 61,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 84
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/cmp_flux3_klein_redraw"
+   ],
+   "title": "FLUX 3 Image Klein redraw"
+  },
+  {
+   "id": 59,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    1680,
+    2680
+   ],
+   "size": [
+    400,
+    300
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 62,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 85
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      86
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      87,
+      89
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      90
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "black_and_white",
+    0.5,
+    "global",
+    0.04,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    2,
+    100.0
+   ],
+   "title": "Shape Trace: FLUX 3 Image Klein"
+  },
+  {
+   "id": 60,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    1680,
+    2740
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 68,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 86
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/cmp_flux3_klein"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 61,
+   "type": "PreviewImage",
+   "pos": [
+    1680,
+    2870
+   ],
+   "size": [
+    400,
+    360
+   ],
+   "flags": {},
+   "order": 69,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 87
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "FLUX 3 Image Klein traced"
+  },
+  {
+   "id": 62,
+   "type": "UNETLoader",
+   "pos": [
+    0,
+    3560
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      91,
+      108
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "widgets_values": [
+    "ideogram_4.6_int8_convrot.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 63,
+   "type": "CLIPLoader",
+   "pos": [
+    0,
+    3710
+   ],
+   "size": [
+    360,
+    130
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      92,
+      101
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "models": [
+     {
+      "name": "qwen3vl_8b_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "directory": "text_encoders"
+     }
+    ]
+   },
+   "widgets_values": [
+    "qwen3vl_8b_int8_convrot.safetensors",
+    "ideogram4",
+    "default"
+   ]
+  },
+  {
+   "id": 64,
+   "type": "VAELoader",
+   "pos": [
+    0,
+    3880
+   ],
+   "size": [
+    360,
+    80
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      104,
+      116
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "models": [
+     {
+      "name": "flux2-vae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
+      "directory": "vae"
+     }
+    ]
+   },
+   "widgets_values": [
+    "flux2-vae.safetensors"
+   ]
+  },
+  {
+   "id": 65,
+   "type": "LoraLoader",
+   "pos": [
+    0,
+    4000
+   ],
+   "size": [
+    360,
+    130
+   ],
+   "flags": {},
+   "order": 25,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 91
+    },
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 92
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": null
+    },
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      95
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoraLoader"
+   },
+   "widgets_values": [
+    "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+    0.0,
+    1.0
+   ],
+   "title": "Magic prompt LoRA (text encoder only)"
+  },
+  {
+   "id": 66,
+   "type": "ResizeImageMaskNode",
+   "pos": [
+    0,
+    4170
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 31,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "input",
+     "name": "input",
+     "type": "*",
+     "link": 93
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "resized",
+     "name": "resized",
+     "type": "IMAGE",
+     "links": [
+      94,
+      96,
+      105
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ResizeImageMaskNode"
+   },
+   "widgets_values": [
+    "stretch to multiple",
+    32,
+    "lanczos"
+   ],
+   "title": "Snap to a multiple of 32"
+  },
+  {
+   "id": 67,
+   "type": "GetImageSize",
+   "pos": [
+    0,
+    4320
+   ],
+   "size": [
+    360,
+    90
+   ],
+   "flags": {},
+   "order": 40,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 94
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "links": [
+      98,
+      106
+     ]
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "links": [
+      99,
+      107
+     ]
+    },
+    {
+     "localized_name": "batch_size",
+     "name": "batch_size",
+     "type": "INT",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GetImageSize"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 68,
+   "type": "Ideogram46MagicPrompt",
+   "pos": [
+    410,
+    3560
+   ],
+   "size": [
+    400,
+    300
+   ],
+   "flags": {},
+   "order": 47,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 95
+    },
+    {
+     "localized_name": "image1",
+     "name": "images.image1",
+     "type": "IMAGE",
+     "link": 96,
+     "shape": 7
+    },
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "link": 98
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "link": 99
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": 97
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "caption",
+     "name": "caption",
+     "type": "STRING",
+     "links": [
+      100,
+      102
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Ideogram46MagicPrompt"
+   },
+   "widgets_values": [
+    "",
+    42,
+    "fixed",
+    8192,
+    0.7,
+    20,
+    0.8
+   ],
+   "title": "Ideogram 4.6 Magic Prompt (instruction → caption)"
+  },
+  {
+   "id": 69,
+   "type": "PreviewAny",
+   "pos": [
+    410,
+    3900
+   ],
+   "size": [
+    400,
+    160
+   ],
+   "flags": {},
+   "order": 54,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 100
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Caption Ideogram will render"
+  },
+  {
+   "id": 70,
+   "type": "CLIPTextEncode",
+   "pos": [
+    410,
+    4100
+   ],
+   "size": [
+    400,
+    120
+   ],
+   "flags": {},
+   "order": 55,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 101
+    },
+    {
+     "localized_name": "text",
+     "name": "text",
+     "type": "STRING",
+     "widget": {
+      "name": "text"
+     },
+     "link": 102
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      103
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "Encode caption (no LoRA)"
+  },
+  {
+   "id": 71,
+   "type": "ReferenceMultiLatent",
+   "pos": [
+    410,
+    4260
+   ],
+   "size": [
+    400,
+    140
+   ],
+   "flags": {},
+   "order": 63,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 103
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 104,
+     "shape": 7
+    },
+    {
+     "localized_name": "image0",
+     "name": "images.image0",
+     "type": "IMAGE",
+     "link": 105,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      109
+     ]
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": null
+    },
+    {
+     "localized_name": "empty_latent",
+     "name": "empty_latent",
+     "type": "LATENT",
+     "links": [
+      114
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ReferenceMultiLatent"
+   },
+   "widgets_values": [
+    "keep resolution"
+   ],
+   "title": "Set Reference Multi Latent"
+  },
+  {
+   "id": 72,
+   "type": "Ideogram4Scheduler",
+   "pos": [
+    860,
+    3560
+   ],
+   "size": [
+    340,
+    220
+   ],
+   "flags": {},
+   "order": 48,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": 106
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": 107
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "SIGMAS",
+     "name": "SIGMAS",
+     "type": "SIGMAS",
+     "links": [
+      113
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Ideogram4Scheduler"
+   },
+   "widgets_values": [
+    12,
+    1024,
+    1024,
+    1.25,
+    2.25,
+    0.25
+   ],
+   "title": "Ideogram 4.6 schedule (12 steps)"
+  },
+  {
+   "id": 73,
+   "type": "KSamplerSelect",
+   "pos": [
+    860,
+    3820
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "SAMPLER",
+     "name": "SAMPLER",
+     "type": "SAMPLER",
+     "links": [
+      112
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSamplerSelect"
+   },
+   "widgets_values": [
+    "euler"
+   ]
+  },
+  {
+   "id": 74,
+   "type": "RandomNoise",
+   "pos": [
+    860,
+    3920
+   ],
+   "size": [
+    340,
+    90
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "localized_name": "NOISE",
+     "name": "NOISE",
+     "type": "NOISE",
+     "links": [
+      110
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "RandomNoise"
+   },
+   "widgets_values": [
+    42,
+    "fixed"
+   ]
+  },
+  {
+   "id": 75,
+   "type": "BasicGuider",
+   "pos": [
+    860,
+    4050
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 70,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 108
+    },
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 109
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "GUIDER",
+     "name": "GUIDER",
+     "type": "GUIDER",
+     "links": [
+      111
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "BasicGuider"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 76,
+   "type": "SamplerCustomAdvanced",
+   "pos": [
+    860,
+    4150
+   ],
+   "size": [
+    340,
+    130
+   ],
+   "flags": {},
+   "order": 73,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "noise",
+     "name": "noise",
+     "type": "NOISE",
+     "link": 110
+    },
+    {
+     "localized_name": "guider",
+     "name": "guider",
+     "type": "GUIDER",
+     "link": 111
+    },
+    {
+     "localized_name": "sampler",
+     "name": "sampler",
+     "type": "SAMPLER",
+     "link": 112
+    },
+    {
+     "localized_name": "sigmas",
+     "name": "sigmas",
+     "type": "SIGMAS",
+     "link": 113
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 114
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "output",
+     "name": "output",
+     "type": "LATENT",
+     "links": [
+      115
+     ]
+    },
+    {
+     "localized_name": "denoised_output",
+     "name": "denoised_output",
+     "type": "LATENT",
+     "links": null
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SamplerCustomAdvanced"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 77,
+   "type": "VAEDecode",
+   "pos": [
+    860,
+    4320
+   ],
+   "size": [
+    340,
+    60
+   ],
+   "flags": {},
+   "order": 74,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 115
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 116
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      117,
+      118,
+      121
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 78,
+   "type": "SaveImage",
+   "pos": [
+    1250,
+    3560
+   ],
+   "size": [
+    380,
+    420
+   ],
+   "flags": {},
+   "order": 75,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 117
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/cmp_ideogram_46_redraw"
+   ],
+   "title": "Ideogram 4.6 Dev redraw"
+  },
+  {
+   "id": 79,
+   "type": "CraftLabShapeTrace",
+   "pos": [
+    1680,
+    3560
+   ],
+   "size": [
+    400,
+    300
+   ],
+   "flags": {
+    "collapsed": true
+   },
+   "order": 76,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 118
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "links": [
+      119
+     ]
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      120,
+      122
+     ]
+    },
+    {
+     "localized_name": "shape_map",
+     "name": "shape_map",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "stats",
+     "name": "stats",
+     "type": "STRING",
+     "links": [
+      123
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CraftLabShapeTrace"
+   },
+   "widgets_values": [
+    "black_and_white",
+    0.5,
+    "global",
+    0.04,
+    8,
+    "cutouts",
+    true,
+    1.5,
+    true,
+    true,
+    true,
+    true,
+    12,
+    2.0,
+    55.0,
+    0.0,
+    40,
+    2,
+    100.0
+   ],
+   "title": "Shape Trace: Ideogram 4.6 Dev"
+  },
+  {
+   "id": 80,
+   "type": "CraftLabSaveSVG",
+   "pos": [
+    1680,
+    3620
+   ],
+   "size": [
+    400,
+    90
+   ],
+   "flags": {},
+   "order": 78,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "svg",
+     "name": "svg",
+     "type": "STRING",
+     "link": 119
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "CraftLabSaveSVG"
+   },
+   "widgets_values": [
+    "craftlab/cmp_ideogram_46"
+   ],
+   "title": "CraftLab Save SVG"
+  },
+  {
+   "id": 81,
+   "type": "PreviewImage",
+   "pos": [
+    1680,
+    3750
+   ],
+   "size": [
+    400,
+    360
+   ],
+   "flags": {},
+   "order": 79,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 120
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Ideogram 4.6 Dev traced"
+  },
+  {
+   "id": 82,
+   "type": "PreviewImage",
+   "pos": [
+    3030,
+    0
+   ],
+   "size": [
+    900,
+    560
+   ],
+   "flags": {},
+   "order": 81,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 124
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Side by side: redraws"
+  },
+  {
+   "id": 83,
+   "type": "SaveImage",
+   "pos": [
+    3980,
+    0
+   ],
+   "size": [
+    300,
+    200
+   ],
+   "flags": {},
+   "order": 82,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 125
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/compare_redraws"
+   ],
+   "title": "Save redraws sheet"
+  },
+  {
+   "id": 84,
+   "type": "PreviewAny",
+   "pos": [
+    3980,
+    260
+   ],
+   "size": [
+    300,
+    280
+   ],
+   "flags": {},
+   "order": 83,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 126
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Scores: redraws"
+  },
+  {
+   "id": 85,
+   "type": "PreviewImage",
+   "pos": [
+    3030,
+    640
+   ],
+   "size": [
+    900,
+    560
+   ],
+   "flags": {},
+   "order": 84,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 127
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Side by side: shape traces"
+  },
+  {
+   "id": 86,
+   "type": "SaveImage",
+   "pos": [
+    3980,
+    640
+   ],
+   "size": [
+    300,
+    200
+   ],
+   "flags": {},
+   "order": 85,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 128
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "craftlab/compare_traces"
+   ],
+   "title": "Save shape traces sheet"
+  },
+  {
+   "id": 87,
+   "type": "PreviewAny",
+   "pos": [
+    3980,
+    900
+   ],
+   "size": [
+    300,
+    280
+   ],
+   "flags": {},
+   "order": 86,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "source",
+     "name": "source",
+     "type": "*",
+     "link": 129
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Scores: shape traces"
+  }
+ ],
+ "links": [
+  [
+   1,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   4,
+   0,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   4,
+   0,
+   8,
+   0,
+   "IMAGE"
+  ],
+  [
+   4,
+   8,
+   0,
+   9,
+   0,
+   "STRING"
+  ],
+  [
+   5,
+   8,
+   1,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   8,
+   3,
+   7,
+   6,
+   "STRING"
+  ],
+  [
+   7,
+   5,
+   0,
+   13,
+   3,
+   "STRING"
+  ],
+  [
+   8,
+   11,
+   0,
+   13,
+   0,
+   "CLIP"
+  ],
+  [
+   9,
+   12,
+   0,
+   13,
+   1,
+   "VAE"
+  ],
+  [
+   10,
+   4,
+   0,
+   13,
+   2,
+   "IMAGE"
+  ],
+  [
+   11,
+   13,
+   0,
+   14,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   12,
+   10,
+   0,
+   15,
+   0,
+   "MODEL"
+  ],
+  [
+   13,
+   13,
+   0,
+   15,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   14,
+   14,
+   0,
+   15,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   15,
+   13,
+   1,
+   15,
+   3,
+   "LATENT"
+  ],
+  [
+   16,
+   15,
+   0,
+   16,
+   0,
+   "LATENT"
+  ],
+  [
+   17,
+   12,
+   0,
+   16,
+   1,
+   "VAE"
+  ],
+  [
+   18,
+   16,
+   0,
+   17,
+   0,
+   "IMAGE"
+  ],
+  [
+   19,
+   16,
+   0,
+   18,
+   0,
+   "IMAGE"
+  ],
+  [
+   20,
+   18,
+   0,
+   19,
+   0,
+   "STRING"
+  ],
+  [
+   21,
+   18,
+   1,
+   20,
+   0,
+   "IMAGE"
+  ],
+  [
+   22,
+   16,
+   0,
+   6,
+   1,
+   "IMAGE"
+  ],
+  [
+   23,
+   18,
+   1,
+   7,
+   1,
+   "IMAGE"
+  ],
+  [
+   24,
+   18,
+   3,
+   7,
+   7,
+   "STRING"
+  ],
+  [
+   25,
+   21,
+   0,
+   24,
+   0,
+   "MODEL"
+  ],
+  [
+   26,
+   24,
+   0,
+   25,
+   0,
+   "MODEL"
+  ],
+  [
+   27,
+   25,
+   0,
+   26,
+   0,
+   "MODEL"
+  ],
+  [
+   28,
+   4,
+   0,
+   27,
+   0,
+   "IMAGE"
+  ],
+  [
+   29,
+   22,
+   0,
+   28,
+   0,
+   "CLIP"
+  ],
+  [
+   30,
+   23,
+   0,
+   28,
+   1,
+   "VAE"
+  ],
+  [
+   31,
+   27,
+   0,
+   28,
+   2,
+   "IMAGE"
+  ],
+  [
+   32,
+   22,
+   0,
+   29,
+   0,
+   "CLIP"
+  ],
+  [
+   33,
+   23,
+   0,
+   29,
+   1,
+   "VAE"
+  ],
+  [
+   34,
+   27,
+   0,
+   29,
+   2,
+   "IMAGE"
+  ],
+  [
+   35,
+   5,
+   0,
+   28,
+   5,
+   "STRING"
+  ],
+  [
+   36,
+   28,
+   0,
+   30,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   37,
+   29,
+   0,
+   31,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   38,
+   27,
+   0,
+   32,
+   0,
+   "IMAGE"
+  ],
+  [
+   39,
+   23,
+   0,
+   32,
+   1,
+   "VAE"
+  ],
+  [
+   40,
+   26,
+   0,
+   33,
+   0,
+   "MODEL"
+  ],
+  [
+   41,
+   30,
+   0,
+   33,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   42,
+   31,
+   0,
+   33,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   43,
+   32,
+   0,
+   33,
+   3,
+   "LATENT"
+  ],
+  [
+   44,
+   33,
+   0,
+   34,
+   0,
+   "LATENT"
+  ],
+  [
+   45,
+   23,
+   0,
+   34,
+   1,
+   "VAE"
+  ],
+  [
+   46,
+   34,
+   0,
+   35,
+   0,
+   "IMAGE"
+  ],
+  [
+   47,
+   34,
+   0,
+   36,
+   0,
+   "IMAGE"
+  ],
+  [
+   48,
+   36,
+   0,
+   37,
+   0,
+   "STRING"
+  ],
+  [
+   49,
+   36,
+   1,
+   38,
+   0,
+   "IMAGE"
+  ],
+  [
+   50,
+   34,
+   0,
+   6,
+   2,
+   "IMAGE"
+  ],
+  [
+   51,
+   36,
+   1,
+   7,
+   2,
+   "IMAGE"
+  ],
+  [
+   52,
+   36,
+   3,
+   7,
+   8,
+   "STRING"
+  ],
+  [
+   53,
+   40,
+   0,
+   42,
+   0,
+   "CLIP"
+  ],
+  [
+   54,
+   41,
+   0,
+   42,
+   2,
+   "VAE"
+  ],
+  [
+   55,
+   4,
+   0,
+   42,
+   1,
+   "IMAGE"
+  ],
+  [
+   56,
+   5,
+   0,
+   42,
+   3,
+   "STRING"
+  ],
+  [
+   57,
+   39,
+   0,
+   43,
+   0,
+   "MODEL"
+  ],
+  [
+   58,
+   42,
+   0,
+   43,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   59,
+   42,
+   1,
+   43,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   60,
+   42,
+   2,
+   43,
+   3,
+   "LATENT"
+  ],
+  [
+   61,
+   43,
+   0,
+   44,
+   0,
+   "LATENT"
+  ],
+  [
+   62,
+   41,
+   0,
+   44,
+   1,
+   "VAE"
+  ],
+  [
+   63,
+   44,
+   0,
+   45,
+   0,
+   "IMAGE"
+  ],
+  [
+   64,
+   44,
+   0,
+   46,
+   0,
+   "IMAGE"
+  ],
+  [
+   65,
+   46,
+   0,
+   47,
+   0,
+   "STRING"
+  ],
+  [
+   66,
+   46,
+   1,
+   48,
+   0,
+   "IMAGE"
+  ],
+  [
+   67,
+   44,
+   0,
+   6,
+   3,
+   "IMAGE"
+  ],
+  [
+   68,
+   46,
+   1,
+   7,
+   3,
+   "IMAGE"
+  ],
+  [
+   69,
+   46,
+   3,
+   7,
+   9,
+   "STRING"
+  ],
+  [
+   70,
+   4,
+   0,
+   52,
+   0,
+   "IMAGE"
+  ],
+  [
+   71,
+   50,
+   0,
+   53,
+   0,
+   "CLIP"
+  ],
+  [
+   72,
+   50,
+   0,
+   54,
+   0,
+   "CLIP"
+  ],
+  [
+   73,
+   5,
+   0,
+   53,
+   1,
+   "STRING"
+  ],
+  [
+   74,
+   53,
+   0,
+   55,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   75,
+   54,
+   0,
+   55,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   76,
+   51,
+   0,
+   55,
+   2,
+   "VAE"
+  ],
+  [
+   77,
+   52,
+   0,
+   55,
+   3,
+   "IMAGE"
+  ],
+  [
+   78,
+   49,
+   0,
+   56,
+   0,
+   "MODEL"
+  ],
+  [
+   79,
+   55,
+   0,
+   56,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   80,
+   55,
+   1,
+   56,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   81,
+   55,
+   2,
+   56,
+   3,
+   "LATENT"
+  ],
+  [
+   82,
+   56,
+   0,
+   57,
+   0,
+   "LATENT"
+  ],
+  [
+   83,
+   51,
+   0,
+   57,
+   1,
+   "VAE"
+  ],
+  [
+   84,
+   57,
+   0,
+   58,
+   0,
+   "IMAGE"
+  ],
+  [
+   85,
+   57,
+   0,
+   59,
+   0,
+   "IMAGE"
+  ],
+  [
+   86,
+   59,
+   0,
+   60,
+   0,
+   "STRING"
+  ],
+  [
+   87,
+   59,
+   1,
+   61,
+   0,
+   "IMAGE"
+  ],
+  [
+   88,
+   57,
+   0,
+   6,
+   4,
+   "IMAGE"
+  ],
+  [
+   89,
+   59,
+   1,
+   7,
+   4,
+   "IMAGE"
+  ],
+  [
+   90,
+   59,
+   3,
+   7,
+   10,
+   "STRING"
+  ],
+  [
+   91,
+   62,
+   0,
+   65,
+   0,
+   "MODEL"
+  ],
+  [
+   92,
+   63,
+   0,
+   65,
+   1,
+   "CLIP"
+  ],
+  [
+   93,
+   4,
+   0,
+   66,
+   0,
+   "IMAGE"
+  ],
+  [
+   94,
+   66,
+   0,
+   67,
+   0,
+   "IMAGE"
+  ],
+  [
+   95,
+   65,
+   1,
+   68,
+   0,
+   "CLIP"
+  ],
+  [
+   96,
+   66,
+   0,
+   68,
+   1,
+   "IMAGE"
+  ],
+  [
+   97,
+   5,
+   0,
+   68,
+   4,
+   "STRING"
+  ],
+  [
+   98,
+   67,
+   0,
+   68,
+   2,
+   "INT"
+  ],
+  [
+   99,
+   67,
+   1,
+   68,
+   3,
+   "INT"
+  ],
+  [
+   100,
+   68,
+   0,
+   69,
+   0,
+   "STRING"
+  ],
+  [
+   101,
+   63,
+   0,
+   70,
+   0,
+   "CLIP"
+  ],
+  [
+   102,
+   68,
+   0,
+   70,
+   1,
+   "STRING"
+  ],
+  [
+   103,
+   70,
+   0,
+   71,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   104,
+   64,
+   0,
+   71,
+   2,
+   "VAE"
+  ],
+  [
+   105,
+   66,
+   0,
+   71,
+   3,
+   "IMAGE"
+  ],
+  [
+   106,
+   67,
+   0,
+   72,
+   0,
+   "INT"
+  ],
+  [
+   107,
+   67,
+   1,
+   72,
+   1,
+   "INT"
+  ],
+  [
+   108,
+   62,
+   0,
+   75,
+   0,
+   "MODEL"
+  ],
+  [
+   109,
+   71,
+   0,
+   75,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   110,
+   74,
+   0,
+   76,
+   0,
+   "NOISE"
+  ],
+  [
+   111,
+   75,
+   0,
+   76,
+   1,
+   "GUIDER"
+  ],
+  [
+   112,
+   73,
+   0,
+   76,
+   2,
+   "SAMPLER"
+  ],
+  [
+   113,
+   72,
+   0,
+   76,
+   3,
+   "SIGMAS"
+  ],
+  [
+   114,
+   71,
+   2,
+   76,
+   4,
+   "LATENT"
+  ],
+  [
+   115,
+   76,
+   0,
+   77,
+   0,
+   "LATENT"
+  ],
+  [
+   116,
+   64,
+   0,
+   77,
+   1,
+   "VAE"
+  ],
+  [
+   117,
+   77,
+   0,
+   78,
+   0,
+   "IMAGE"
+  ],
+  [
+   118,
+   77,
+   0,
+   79,
+   0,
+   "IMAGE"
+  ],
+  [
+   119,
+   79,
+   0,
+   80,
+   0,
+   "STRING"
+  ],
+  [
+   120,
+   79,
+   1,
+   81,
+   0,
+   "IMAGE"
+  ],
+  [
+   121,
+   77,
+   0,
+   6,
+   5,
+   "IMAGE"
+  ],
+  [
+   122,
+   79,
+   1,
+   7,
+   5,
+   "IMAGE"
+  ],
+  [
+   123,
+   79,
+   3,
+   7,
+   11,
+   "STRING"
+  ],
+  [
+   124,
+   6,
+   0,
+   82,
+   0,
+   "IMAGE"
+  ],
+  [
+   125,
+   6,
+   0,
+   83,
+   0,
+   "IMAGE"
+  ],
+  [
+   126,
+   6,
+   1,
+   84,
+   0,
+   "STRING"
+  ],
+  [
+   127,
+   7,
+   0,
+   85,
+   0,
+   "IMAGE"
+  ],
+  [
+   128,
+   7,
+   0,
+   86,
+   0,
+   "IMAGE"
+  ],
+  [
+   129,
+   7,
+   1,
+   87,
+   0,
+   "STRING"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "Your image + the instruction",
+   "bounding": [
+    -740,
+    -120,
+    560,
+    1210
+   ],
+   "color": "#666",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "1  MiniMax H3-Image",
+   "bounding": [
+    -40,
+    -80,
+    2160,
+    670
+   ],
+   "color": "#a1309b",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "2  Qwen-Image-Edit-2511",
+   "bounding": [
+    -40,
+    680,
+    2160,
+    950
+   ],
+   "color": "#b06634",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "3  Qwen-Image 2.1",
+   "bounding": [
+    -40,
+    1840,
+    2160,
+    670
+   ],
+   "color": "#8a6d1f",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 5,
+   "title": "4  FLUX 3 Image Klein",
+   "bounding": [
+    -40,
+    2600,
+    2160,
+    680
+   ],
+   "color": "#2f6f4f",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 6,
+   "title": "5  Ideogram 4.6 Dev",
+   "bounding": [
+    -40,
+    3480,
+    2160,
+    970
+   ],
+   "color": "#2b5f8a",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 7,
+   "title": "Side by side",
+   "bounding": [
+    2560,
+    -80,
+    1760,
+    1320
+   ],
+   "color": "#444",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 8,
+   "title": "Baseline: no AI",
+   "bounding": [
+    2560,
+    1240,
+    480,
+    1020
+   ],
+   "color": "#444",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.45,
+   "offset": [
+    200,
+    300
+   ]
+  }
+ },
+ "version": 0.4
+}

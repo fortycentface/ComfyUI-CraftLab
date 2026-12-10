@@ -1180,7 +1180,60 @@ class CraftLabElementsCollect:
                 _to_image([el.named_sheet(img, chosen)]), info)
 
 
+# ---------------------------------------------------------------- model comparison
+class CraftLabCompareSheet:
+    """Lays up to 6 images side by side with labels, a 'grey pixels' cleanliness score and an optional note
+    (e.g. Shape Trace stats). Every input is optional: a muted lane just shows an empty labelled cell."""
+
+    N = 6
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        opt = {}
+        for i in range(1, cls.N + 1):
+            opt[f"image_{i}"] = ("IMAGE",)
+        for i in range(1, cls.N + 1):
+            opt[f"note_{i}"] = ("STRING", {"forceInput": True})
+        return {"required": {
+            "labels": ("STRING", {"multiline": True, "default": "image 1\nimage 2\nimage 3",
+                                  "tooltip": "one label per line, in slot order"}),
+            "slots": ("INT", {"default": 6, "min": 1, "max": cls.N,
+                              "tooltip": "how many cells to draw (empty slots show as 'not run')"}),
+            "columns": ("INT", {"default": 3, "min": 1, "max": 6}),
+            "cell_px": ("INT", {"default": 512, "min": 128, "max": 2048, "step": 32}),
+            "show_grey_score": ("BOOLEAN", {"default": True,
+                                            "tooltip": "% of pixels that are neither black nor white (lower = cleaner)"}),
+        }, "optional": opt}
+
+    RETURN_TYPES = ("IMAGE", "STRING")
+    RETURN_NAMES = ("sheet", "summary")
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    def run(self, labels, slots, columns, cell_px, show_grey_score, **kw):
+        from . import compare as cmp_
+        labs = [l.strip() for l in str(labels).splitlines() if l.strip()]
+        imgs, notes, summary = [], [], []
+        for i in range(1, int(slots) + 1):
+            t = kw.get(f"image_{i}")
+            im = _imgs(t)[0] if t is not None else None
+            note = kw.get(f"note_{i}") or ""
+            imgs.append(im)
+            notes.append(note)
+            lab = labs[i - 1] if i - 1 < len(labs) else f"#{i}"
+            if im is None:
+                summary.append(f"{lab}: not run")
+            else:
+                bits = [f"grey {cmp_.grey_fraction(im) * 100:.1f}%"] if show_grey_score else []
+                if note:
+                    bits.append(cmp_.compact_stats(note))
+                summary.append(f"{lab}: " + (" | ".join(bits) or "ok"))
+        sheet = cmp_.compare_sheet(imgs, labs, notes, int(cell_px), int(columns), bool(show_grey_score))
+        return (_to_image([sheet]), "\n".join(summary))
+
+
 NODE_CLASS_MAPPINGS = {
+    "CraftLabCompareSheet": CraftLabCompareSheet,
     "CraftLabAgentPrompt": CraftLabAgentPrompt,
     "CraftLabAgentParse": CraftLabAgentParse,
     "CraftLabResize": CraftLabResize,
@@ -1213,6 +1266,7 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "CraftLabCompareSheet": "CraftLab ⇄ Compare Sheet (side by side)",
     "CraftLabAgentPrompt": "CraftLab ① Agent Brief",
     "CraftLabAgentParse": "CraftLab ① Agent → Prompt & Size",
     "CraftLabResize": "CraftLab Resize to Megapixels",
