@@ -1014,7 +1014,7 @@ def build_concept_to_vector():
     g.add("MarkdownNote", (-620, -40), size=[480, 760], text=NOTE_C2V)
     li = g.add("LoadImage", (-620, 780), size=[480, 500])
     rz = g.add("CraftLabResize", (-620, 1340), size=[480, 110], megapixels=2.0)
-    mr = g.add("CraftLabMatchReference", (-620, 1500), title="Match Reference + style (the slider)",
+    mr = g.add("CraftLabMatchReference", (-620, 1500), title="◀ MATCH REFERENCE SLIDER + style",
                size=[480, 420])
     inf = g.add("PreviewAny", (-620, 1970), title="What the slider is doing", size=[480, 110])
     g.link(li, "IMAGE", rz, "image")
@@ -1047,7 +1047,7 @@ def build_concept_to_vector():
     g.link(gs, "height", tc, "height")
     mix, mm = add_match_mix(g, x + 2210, y, (cond, "positive"), (tc, "positive"), (mr, "reference_until"))
     g.link(un, "MODEL", ks, "model")
-    g.link(mix, "CONDITIONING", ks, "positive")
+    g.link(mix, "conditioning", ks, "positive")
     g.link(zo, "CONDITIONING", ks, "negative")
     g.link(cond, "LATENT", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
@@ -1239,18 +1239,12 @@ def _models(g, nid, entries):
 
 
 def add_match_mix(g, x, y, ref_cond, text_cond, until):
-    """Illustrator-style 'Match Reference' mix: the conditioning that sees the photo drives steps 0..until,
-    the text-only conditioning drives until..1. Returns the combined conditioning node."""
-    a = g.add("ConditioningSetTimestepRange", (x, y), title="Photo guides steps 0 → slider", size=[340, 82])
-    b = g.add("ConditioningSetTimestepRange", (x, y + 110), title="Prompt alone: slider → end", size=[340, 82])
-    c = g.add("ConditioningCombine", (x, y + 220), title="Match Reference mix", size=[340, 60])
-    g.link(*ref_cond, a, "conditioning")
-    g.link(*text_cond, b, "conditioning")
-    g.link(*until, a, "end")
-    g.link(*until, b, "start")
-    g.link(a, "CONDITIONING", c, "conditioning_1")
-    g.link(b, "CONDITIONING", c, "conditioning_2")
-    return c, [a, b, c]
+    """One node: photo conditioning for steps 0..slider, prompt-only conditioning for slider..end."""
+    c = g.add("CraftLabMatchMix", (x, y), title="Match Reference Mix (follows the slider)", size=[340, 110])
+    g.link(*ref_cond, c, "photo_conditioning")
+    g.link(*text_cond, c, "prompt_conditioning")
+    g.link(*until, c, "reference_until")
+    return c, [c]
 
 
 def _lane_h3(g, x, y, img, prompt, until):
@@ -1277,7 +1271,7 @@ def _lane_h3(g, x, y, img, prompt, until):
     g.link(gs, "height", tc, "height")
     mix, mm = add_match_mix(g, x + 860, y + 470, (cond, "positive"), (tc, "positive"), until)
     g.link(un, "MODEL", ks, "model")
-    g.link(mix, "CONDITIONING", ks, "positive")
+    g.link(mix, "conditioning", ks, "positive")
     g.link(zo, "CONDITIONING", ks, "negative")
     g.link(cond, "LATENT", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
@@ -1332,7 +1326,7 @@ def _lane_qwen_edit(g, x, y, img, prompt, until):
     g.link(*prompt, tc, "prompt")
     mix, mm = add_match_mix(g, x + 860, y + 470, (mp, "CONDITIONING"), (tc, "CONDITIONING"), until)
     g.link(lo, "MODEL", ks, "model")
-    g.link(mix, "CONDITIONING", ks, "positive")
+    g.link(mix, "conditioning", ks, "positive")
     g.link(mn, "CONDITIONING", ks, "negative")
     g.link(enc, "LATENT", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
@@ -1365,7 +1359,7 @@ def _lane_qwen21(g, x, y, img, prompt, until):
     g.link(*prompt, tc, "prompt")
     mix, mm = add_match_mix(g, x + 860, y + 470, (enc, "positive"), (tc, "positive"), until)
     g.link(un, "MODEL", ks, "model")
-    g.link(mix, "CONDITIONING", ks, "positive")
+    g.link(mix, "conditioning", ks, "positive")
     g.link(enc, "negative", ks, "negative")
     g.link(enc, "latent", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
@@ -1399,7 +1393,7 @@ def _lane_flux3(g, x, y, img, prompt, until):
     g.link(rs, "resized", ref, "images.image0")
     mix, mm = add_match_mix(g, x + 860, y + 470, (ref, "positive"), (pos, "CONDITIONING"), until)
     g.link(un, "MODEL", ks, "model")
-    g.link(mix, "CONDITIONING", ks, "positive")
+    g.link(mix, "conditioning", ks, "positive")
     g.link(ref, "negative", ks, "negative")
     g.link(ref, "empty_latent", ks, "latent_image")
     g.link(ks, "LATENT", dec, "samples")
@@ -1453,7 +1447,7 @@ def _lane_ideogram(g, x, y, img, prompt, until):
     g.link(gs, "height", sch, "height")
     g.link(un, "MODEL", gd, "model")
     mix, mm = add_match_mix(g, x + 860, y + 870, (ref, "positive"), (enc, "CONDITIONING"), until)
-    g.link(mix, "CONDITIONING", gd, "conditioning")
+    g.link(mix, "conditioning", gd, "conditioning")
     g.link(rn, "NOISE", sa, "noise")
     g.link(gd, "GUIDER", sa, "guider")
     g.link(sel, "SAMPLER", sa, "sampler")
@@ -1479,7 +1473,7 @@ def build_redraw_compare():
     g.add("MarkdownNote", (-1300, 1080), size=[560, 900], text=NOTE_FILES)
     li = g.add("LoadImage", (-700, -40), size=[480, 500])
     rz = g.add("CraftLabResize", (-700, 520), size=[480, 110], megapixels=1.5)
-    mr = g.add("CraftLabMatchReference", (-700, 690), title="Match Reference + style (shared by every model)",
+    mr = g.add("CraftLabMatchReference", (-700, 690), title="◀ MATCH REFERENCE SLIDER + style (shared by every model)",
                size=[480, 420])
     inf = g.add("PreviewAny", (-700, 1160), title="What the slider is doing", size=[480, 110])
     g.link(li, "IMAGE", rz, "image")

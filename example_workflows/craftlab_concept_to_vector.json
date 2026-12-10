@@ -1,8 +1,8 @@
 {
- "id": "14531b69-d2e3-45dd-93b2-ce77f01b2cea",
+ "id": "a3e69d8a-ae5b-4b26-b9b7-a571d228f87b",
  "revision": 0,
- "last_node_id": 45,
- "last_link_id": 62,
+ "last_node_id": 43,
+ "last_link_id": 59,
  "nodes": [
   {
    "id": 1,
@@ -95,9 +95,9 @@
      "type": "IMAGE",
      "links": [
       2,
-      34,
-      39,
-      42
+      31,
+      36,
+      39
      ]
     }
    ],
@@ -156,8 +156,7 @@
      "name": "reference_until",
      "type": "FLOAT",
      "links": [
-      16,
-      17
+      16
      ]
     },
     {
@@ -178,7 +177,7 @@
     "",
     true
    ],
-   "title": "Match Reference + style (the slider)"
+   "title": "◀ MATCH REFERENCE SLIDER + style"
   },
   {
    "id": 5,
@@ -230,7 +229,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      20
+      17
      ]
     }
    ],
@@ -300,7 +299,7 @@
      "type": "VAE",
      "links": [
       5,
-      25
+      22
      ]
     }
    ],
@@ -371,7 +370,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      23
+      20
      ]
     }
    ],
@@ -413,7 +412,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      22
+      19
      ]
     }
    ],
@@ -434,32 +433,32 @@
     320
    ],
    "flags": {},
-   "order": 28,
+   "order": 26,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "model",
      "name": "model",
      "type": "MODEL",
-     "link": 20
+     "link": 17
     },
     {
      "localized_name": "positive",
      "name": "positive",
      "type": "CONDITIONING",
-     "link": 21
+     "link": 18
     },
     {
      "localized_name": "negative",
      "name": "negative",
      "type": "CONDITIONING",
-     "link": 22
+     "link": 19
     },
     {
      "localized_name": "latent_image",
      "name": "latent_image",
      "type": "LATENT",
-     "link": 23
+     "link": 20
     }
    ],
    "outputs": [
@@ -468,7 +467,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "links": [
-      24
+      21
      ]
     }
    ],
@@ -497,20 +496,20 @@
     60
    ],
    "flags": {},
-   "order": 29,
+   "order": 27,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "samples",
      "name": "samples",
      "type": "LATENT",
-     "link": 24
+     "link": 21
     },
     {
      "localized_name": "vae",
      "name": "vae",
      "type": "VAE",
-     "link": 25
+     "link": 22
     }
    ],
    "outputs": [
@@ -519,12 +518,12 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "links": [
-      26,
-      27,
-      32,
-      50,
-      52,
-      58
+      23,
+      24,
+      29,
+      47,
+      49,
+      55
      ]
     }
    ],
@@ -545,14 +544,14 @@
     460
    ],
    "flags": {},
-   "order": 30,
+   "order": 28,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 26
+     "link": 23
     }
    ],
    "outputs": [],
@@ -576,7 +575,7 @@
     200
    ],
    "flags": {},
-   "order": 23,
+   "order": 22,
    "mode": 0,
    "inputs": [
     {
@@ -706,39 +705,42 @@
   },
   {
    "id": 16,
-   "type": "ConditioningSetTimestepRange",
+   "type": "CraftLabMatchMix",
    "pos": [
     2210,
     0
    ],
    "size": [
     340,
-    82
+    110
    ],
    "flags": {},
-   "order": 22,
+   "order": 25,
    "mode": 0,
    "inputs": [
     {
-     "localized_name": "conditioning",
-     "name": "conditioning",
+     "localized_name": "photo_conditioning",
+     "name": "photo_conditioning",
      "type": "CONDITIONING",
      "link": 14
     },
     {
-     "localized_name": "end",
-     "name": "end",
+     "localized_name": "prompt_conditioning",
+     "name": "prompt_conditioning",
+     "type": "CONDITIONING",
+     "link": 15
+    },
+    {
+     "localized_name": "reference_until",
+     "name": "reference_until",
      "type": "FLOAT",
-     "widget": {
-      "name": "end"
-     },
      "link": 16
     }
    ],
    "outputs": [
     {
-     "localized_name": "CONDITIONING",
-     "name": "CONDITIONING",
+     "localized_name": "conditioning",
+     "name": "conditioning",
      "type": "CONDITIONING",
      "links": [
       18
@@ -746,110 +748,13 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "ConditioningSetTimestepRange"
+    "Node name for S&R": "CraftLabMatchMix"
    },
-   "widgets_values": [
-    0.0,
-    1.0
-   ],
-   "title": "Photo guides steps 0 → slider"
+   "widgets_values": [],
+   "title": "Match Reference Mix (follows the slider)"
   },
   {
    "id": 17,
-   "type": "ConditioningSetTimestepRange",
-   "pos": [
-    2210,
-    110
-   ],
-   "size": [
-    340,
-    82
-   ],
-   "flags": {},
-   "order": 26,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "conditioning",
-     "name": "conditioning",
-     "type": "CONDITIONING",
-     "link": 15
-    },
-    {
-     "localized_name": "start",
-     "name": "start",
-     "type": "FLOAT",
-     "widget": {
-      "name": "start"
-     },
-     "link": 17
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "CONDITIONING",
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      19
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ConditioningSetTimestepRange"
-   },
-   "widgets_values": [
-    0.0,
-    1.0
-   ],
-   "title": "Prompt alone: slider → end"
-  },
-  {
-   "id": 18,
-   "type": "ConditioningCombine",
-   "pos": [
-    2210,
-    220
-   ],
-   "size": [
-    340,
-    60
-   ],
-   "flags": {},
-   "order": 27,
-   "mode": 0,
-   "inputs": [
-    {
-     "localized_name": "conditioning_1",
-     "name": "conditioning_1",
-     "type": "CONDITIONING",
-     "link": 18
-    },
-    {
-     "localized_name": "conditioning_2",
-     "name": "conditioning_2",
-     "type": "CONDITIONING",
-     "link": 19
-    }
-   ],
-   "outputs": [
-    {
-     "localized_name": "CONDITIONING",
-     "name": "CONDITIONING",
-     "type": "CONDITIONING",
-     "links": [
-      21
-     ]
-    }
-   ],
-   "properties": {
-    "Node name for S&R": "ConditioningCombine"
-   },
-   "widgets_values": [],
-   "title": "Match Reference mix"
-  },
-  {
-   "id": 19,
    "type": "CraftLabShapeTrace",
    "pos": [
     0,
@@ -860,14 +765,14 @@
     760
    ],
    "flags": {},
-   "order": 31,
+   "order": 29,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "image",
      "name": "image",
      "type": "IMAGE",
-     "link": 27
+     "link": 24
     },
     {
      "localized_name": "mask",
@@ -883,7 +788,7 @@
      "name": "svg",
      "type": "STRING",
      "links": [
-      28
+      25
      ]
     },
     {
@@ -891,8 +796,8 @@
      "name": "preview",
      "type": "IMAGE",
      "links": [
-      29,
-      33
+      26,
+      30
      ]
     },
     {
@@ -900,7 +805,7 @@
      "name": "shape_map",
      "type": "IMAGE",
      "links": [
-      30
+      27
      ]
     },
     {
@@ -908,7 +813,7 @@
      "name": "stats",
      "type": "STRING",
      "links": [
-      31
+      28
      ]
     }
    ],
@@ -939,7 +844,7 @@
    "title": "CraftLab ⬟ Shape Trace (Illustrator-style)"
   },
   {
-   "id": 20,
+   "id": 18,
    "type": "CraftLabSaveSVG",
    "pos": [
     0,
@@ -950,14 +855,14 @@
     90
    ],
    "flags": {},
-   "order": 33,
+   "order": 31,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "svg",
      "name": "svg",
      "type": "STRING",
-     "link": 28
+     "link": 25
     }
    ],
    "outputs": [],
@@ -970,7 +875,7 @@
    "title": "CraftLab Save SVG"
   },
   {
-   "id": 21,
+   "id": 19,
    "type": "PreviewImage",
    "pos": [
     450,
@@ -981,14 +886,14 @@
     460
    ],
    "flags": {},
-   "order": 34,
+   "order": 32,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 29
+     "link": 26
     }
    ],
    "outputs": [],
@@ -999,7 +904,7 @@
    "title": "Traced result"
   },
   {
-   "id": 22,
+   "id": 20,
    "type": "PreviewImage",
    "pos": [
     960,
@@ -1010,14 +915,14 @@
     460
    ],
    "flags": {},
-   "order": 35,
+   "order": 33,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 30
+     "link": 27
     }
    ],
    "outputs": [],
@@ -1028,7 +933,7 @@
    "title": "Shape map"
   },
   {
-   "id": 23,
+   "id": 21,
    "type": "PreviewAny",
    "pos": [
     450,
@@ -1039,14 +944,14 @@
     120
    ],
    "flags": {},
-   "order": 36,
+   "order": 34,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "source",
      "name": "source",
      "type": "*",
-     "link": 31
+     "link": 28
     }
    ],
    "outputs": [],
@@ -1057,7 +962,7 @@
    "title": "Shapes + anchors"
   },
   {
-   "id": 24,
+   "id": 22,
    "type": "ImageCompare",
    "pos": [
     1470,
@@ -1068,20 +973,20 @@
     460
    ],
    "flags": {},
-   "order": 37,
+   "order": 35,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "image_a",
      "name": "image_a",
      "type": "IMAGE",
-     "link": 32
+     "link": 29
     },
     {
      "localized_name": "image_b",
      "name": "image_b",
      "type": "IMAGE",
-     "link": 33
+     "link": 30
     }
    ],
    "outputs": [],
@@ -1092,7 +997,7 @@
    "title": "Before vs traced (slider)"
   },
   {
-   "id": 25,
+   "id": 23,
    "type": "CraftLabShapeTrace",
    "pos": [
     0,
@@ -1110,7 +1015,7 @@
      "localized_name": "image",
      "name": "image",
      "type": "IMAGE",
-     "link": 34
+     "link": 31
     },
     {
      "localized_name": "mask",
@@ -1126,7 +1031,7 @@
      "name": "svg",
      "type": "STRING",
      "links": [
-      35
+      32
      ]
     },
     {
@@ -1134,8 +1039,8 @@
      "name": "preview",
      "type": "IMAGE",
      "links": [
-      36,
-      40
+      33,
+      37
      ]
     },
     {
@@ -1143,7 +1048,7 @@
      "name": "shape_map",
      "type": "IMAGE",
      "links": [
-      37
+      34
      ]
     },
     {
@@ -1151,7 +1056,7 @@
      "name": "stats",
      "type": "STRING",
      "links": [
-      38
+      35
      ]
     }
    ],
@@ -1182,7 +1087,7 @@
    "title": "CraftLab ⬟ Shape Trace (Illustrator-style)"
   },
   {
-   "id": 26,
+   "id": 24,
    "type": "CraftLabSaveSVG",
    "pos": [
     0,
@@ -1200,7 +1105,7 @@
      "localized_name": "svg",
      "name": "svg",
      "type": "STRING",
-     "link": 35
+     "link": 32
     }
    ],
    "outputs": [],
@@ -1213,7 +1118,7 @@
    "title": "CraftLab Save SVG"
   },
   {
-   "id": 27,
+   "id": 25,
    "type": "PreviewImage",
    "pos": [
     450,
@@ -1231,7 +1136,7 @@
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 36
+     "link": 33
     }
    ],
    "outputs": [],
@@ -1242,7 +1147,7 @@
    "title": "Traced result"
   },
   {
-   "id": 28,
+   "id": 26,
    "type": "PreviewImage",
    "pos": [
     960,
@@ -1260,7 +1165,7 @@
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 37
+     "link": 34
     }
    ],
    "outputs": [],
@@ -1271,7 +1176,7 @@
    "title": "Shape map"
   },
   {
-   "id": 29,
+   "id": 27,
    "type": "PreviewAny",
    "pos": [
     450,
@@ -1289,7 +1194,7 @@
      "localized_name": "source",
      "name": "source",
      "type": "*",
-     "link": 38
+     "link": 35
     }
    ],
    "outputs": [],
@@ -1300,7 +1205,7 @@
    "title": "Shapes + anchors"
   },
   {
-   "id": 30,
+   "id": 28,
    "type": "ImageCompare",
    "pos": [
     1470,
@@ -1318,13 +1223,13 @@
      "localized_name": "image_a",
      "name": "image_a",
      "type": "IMAGE",
-     "link": 39
+     "link": 36
     },
     {
      "localized_name": "image_b",
      "name": "image_b",
      "type": "IMAGE",
-     "link": 40
+     "link": 37
     }
    ],
    "outputs": [],
@@ -1335,7 +1240,7 @@
    "title": "Before vs traced (slider)"
   },
   {
-   "id": 31,
+   "id": 29,
    "type": "CLIPLoader",
    "pos": [
     0,
@@ -1355,7 +1260,7 @@
      "name": "CLIP",
      "type": "CLIP",
      "links": [
-      41
+      38
      ]
     }
    ],
@@ -1370,7 +1275,7 @@
    "title": "Load Qwen 3.5 (vision LLM)"
   },
   {
-   "id": 32,
+   "id": 30,
    "type": "CraftLabElementBrief",
    "pos": [
     0,
@@ -1390,7 +1295,7 @@
      "name": "system_prompt",
      "type": "STRING",
      "links": [
-      43
+      40
      ]
     },
     {
@@ -1398,7 +1303,7 @@
      "name": "task_prompt",
      "type": "STRING",
      "links": [
-      44
+      41
      ]
     }
    ],
@@ -1412,7 +1317,7 @@
    "title": "CraftLab Elements ◈ Identify: Brief for the vision LLM"
   },
   {
-   "id": 33,
+   "id": 31,
    "type": "TextGenerateV2",
    "pos": [
     430,
@@ -1432,13 +1337,13 @@
      "localized_name": "clip",
      "name": "clip",
      "type": "CLIP",
-     "link": 41
+     "link": 38
     },
     {
      "localized_name": "image1",
      "name": "images.image1",
      "type": "IMAGE",
-     "link": 42,
+     "link": 39,
      "shape": 7
     },
     {
@@ -1459,7 +1364,7 @@
      "localized_name": "system_prompt",
      "name": "system_prompt",
      "type": "STRING",
-     "link": 43,
+     "link": 40,
      "shape": 7
     },
     {
@@ -1469,7 +1374,7 @@
      "widget": {
       "name": "prompt"
      },
-     "link": 44
+     "link": 41
     }
    ],
    "outputs": [
@@ -1478,7 +1383,7 @@
      "name": "generated_text",
      "type": "STRING",
      "links": [
-      45
+      42
      ]
     },
     {
@@ -1509,7 +1414,7 @@
    "title": "Qwen 3.5 looks at the image (collapsed)"
   },
   {
-   "id": 34,
+   "id": 32,
    "type": "CraftLabElementList",
    "pos": [
     430,
@@ -1527,7 +1432,7 @@
      "localized_name": "agent_output",
      "name": "agent_output",
      "type": "STRING",
-     "link": 45,
+     "link": 42,
      "shape": 7
     }
    ],
@@ -1537,7 +1442,7 @@
      "name": "prompts",
      "type": "STRING",
      "links": [
-      48
+      45
      ]
     },
     {
@@ -1545,7 +1450,7 @@
      "name": "names",
      "type": "STRING",
      "links": [
-      53
+      50
      ]
     },
     {
@@ -1553,7 +1458,7 @@
      "name": "summary",
      "type": "STRING",
      "links": [
-      46
+      43
      ]
     }
    ],
@@ -1568,7 +1473,7 @@
    "title": "CraftLab Elements ◈ Identify: Element List (runs once per element)"
   },
   {
-   "id": 35,
+   "id": 33,
    "type": "PreviewAny",
    "pos": [
     860,
@@ -1579,14 +1484,14 @@
     330
    ],
    "flags": {},
-   "order": 24,
+   "order": 23,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "source",
      "name": "source",
      "type": "*",
-     "link": 46
+     "link": 43
     }
    ],
    "outputs": [],
@@ -1597,7 +1502,7 @@
    "title": "Elements found (edit via manual_elements)"
   },
   {
-   "id": 36,
+   "id": 34,
    "type": "CheckpointLoaderSimple",
    "pos": [
     0,
@@ -1617,7 +1522,7 @@
      "name": "MODEL",
      "type": "MODEL",
      "links": [
-      49
+      46
      ]
     },
     {
@@ -1625,7 +1530,7 @@
      "name": "CLIP",
      "type": "CLIP",
      "links": [
-      47
+      44
      ]
     },
     {
@@ -1651,7 +1556,7 @@
    "title": "Load SAM 3.1"
   },
   {
-   "id": 37,
+   "id": 35,
    "type": "CLIPTextEncode",
    "pos": [
     0,
@@ -1662,14 +1567,14 @@
     120
    ],
    "flags": {},
-   "order": 25,
+   "order": 24,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "clip",
      "name": "clip",
      "type": "CLIP",
-     "link": 47
+     "link": 44
     },
     {
      "localized_name": "text",
@@ -1678,7 +1583,7 @@
      "widget": {
       "name": "text"
      },
-     "link": 48
+     "link": 45
     }
    ],
    "outputs": [
@@ -1687,7 +1592,7 @@
      "name": "CONDITIONING",
      "type": "CONDITIONING",
      "links": [
-      51
+      48
      ]
     }
    ],
@@ -1700,7 +1605,7 @@
    "title": "Element prompt (runs once per element)"
   },
   {
-   "id": 38,
+   "id": 36,
    "type": "SAM3_Detect",
    "pos": [
     430,
@@ -1711,26 +1616,26 @@
     200
    ],
    "flags": {},
-   "order": 32,
+   "order": 30,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "model",
      "name": "model",
      "type": "MODEL",
-     "link": 49
+     "link": 46
     },
     {
      "localized_name": "image",
      "name": "image",
      "type": "IMAGE",
-     "link": 50
+     "link": 47
     },
     {
      "localized_name": "conditioning",
      "name": "conditioning",
      "type": "CONDITIONING",
-     "link": 51,
+     "link": 48,
      "shape": 7
     },
     {
@@ -1761,7 +1666,7 @@
      "name": "masks",
      "type": "MASK",
      "links": [
-      54
+      51
      ]
     },
     {
@@ -1782,7 +1687,7 @@
    "title": "SAM 3.1 Detect (runs once per element)"
   },
   {
-   "id": 39,
+   "id": 37,
    "type": "CraftLabElementsCollect",
    "pos": [
     430,
@@ -1793,26 +1698,26 @@
     330
    ],
    "flags": {},
-   "order": 38,
+   "order": 36,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "image",
      "name": "image",
      "type": "IMAGE",
-     "link": 52
+     "link": 49
     },
     {
      "localized_name": "names",
      "name": "names",
      "type": "STRING",
-     "link": 53
+     "link": 50
     },
     {
      "localized_name": "masks",
      "name": "masks",
      "type": "MASK",
-     "link": 54
+     "link": 51
     }
    ],
    "outputs": [
@@ -1821,7 +1726,7 @@
      "name": "masks",
      "type": "MASK",
      "links": [
-      59
+      56
      ]
     },
     {
@@ -1829,7 +1734,7 @@
      "name": "names",
      "type": "STRING",
      "links": [
-      60
+      57
      ]
     },
     {
@@ -1837,7 +1742,7 @@
      "name": "labelled_preview",
      "type": "IMAGE",
      "links": [
-      55
+      52
      ]
     },
     {
@@ -1845,7 +1750,7 @@
      "name": "layers_sheet",
      "type": "IMAGE",
      "links": [
-      56
+      53
      ]
     },
     {
@@ -1853,7 +1758,7 @@
      "name": "info",
      "type": "STRING",
      "links": [
-      57
+      54
      ]
     }
    ],
@@ -1871,7 +1776,7 @@
    "title": "CraftLab Elements ◈ Collect + Label Elements"
   },
   {
-   "id": 40,
+   "id": 38,
    "type": "PreviewImage",
    "pos": [
     860,
@@ -1882,14 +1787,14 @@
     520
    ],
    "flags": {},
-   "order": 39,
+   "order": 37,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 55
+     "link": 52
     }
    ],
    "outputs": [],
@@ -1900,7 +1805,7 @@
    "title": "Labelled elements (numbers for 'keep')"
   },
   {
-   "id": 41,
+   "id": 39,
    "type": "PreviewImage",
    "pos": [
     1430,
@@ -1911,14 +1816,14 @@
     520
    ],
    "flags": {},
-   "order": 40,
+   "order": 38,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 56
+     "link": 53
     }
    ],
    "outputs": [],
@@ -1929,7 +1834,7 @@
    "title": "Layers: each element cut out"
   },
   {
-   "id": 42,
+   "id": 40,
    "type": "PreviewAny",
    "pos": [
     860,
@@ -1940,14 +1845,14 @@
     160
    ],
    "flags": {},
-   "order": 41,
+   "order": 39,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "source",
      "name": "source",
      "type": "*",
-     "link": 57
+     "link": 54
     }
    ],
    "outputs": [],
@@ -1958,7 +1863,7 @@
    "title": "Element list"
   },
   {
-   "id": 43,
+   "id": 41,
    "type": "CraftLabElementsPrep",
    "pos": [
     0,
@@ -1969,26 +1874,26 @@
     400
    ],
    "flags": {},
-   "order": 42,
+   "order": 40,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "image",
      "name": "image",
      "type": "IMAGE",
-     "link": 58
+     "link": 55
     },
     {
      "localized_name": "masks",
      "name": "masks",
      "type": "MASK",
-     "link": 59
+     "link": 56
     },
     {
      "localized_name": "names",
      "name": "names",
      "type": "STRING",
-     "link": 60,
+     "link": 57,
      "shape": 7
     }
    ],
@@ -1998,7 +1903,7 @@
      "name": "elements",
      "type": "CRAFTLAB_ELEMENTS",
      "links": [
-      61
+      58
      ]
     },
     {
@@ -2012,7 +1917,7 @@
      "name": "contact_sheet",
      "type": "IMAGE",
      "links": [
-      62
+      59
      ]
     }
    ],
@@ -2033,7 +1938,7 @@
    "title": "CraftLab Elements ◈ Prep for Vector"
   },
   {
-   "id": 44,
+   "id": 42,
    "type": "CraftLabElementsToSVG",
    "pos": [
     0,
@@ -2044,14 +1949,14 @@
     280
    ],
    "flags": {},
-   "order": 43,
+   "order": 41,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "elements",
      "name": "elements",
      "type": "CRAFTLAB_ELEMENTS",
-     "link": 61
+     "link": 58
     }
    ],
    "outputs": [
@@ -2076,7 +1981,7 @@
    "title": "CraftLab Elements ◈ Trace + Save SVG"
   },
   {
-   "id": 45,
+   "id": 43,
    "type": "PreviewImage",
    "pos": [
     450,
@@ -2087,14 +1992,14 @@
     520
    ],
    "flags": {},
-   "order": 44,
+   "order": 42,
    "mode": 0,
    "inputs": [
     {
      "localized_name": "images",
      "name": "images",
      "type": "IMAGE",
-     "link": 62
+     "link": 59
     }
    ],
    "outputs": [],
@@ -2222,8 +2127,8 @@
    15,
    14,
    0,
-   17,
-   0,
+   16,
+   1,
    "CONDITIONING"
   ],
   [
@@ -2231,35 +2136,11 @@
    4,
    2,
    16,
-   1,
-   "FLOAT"
-  ],
-  [
-   17,
-   4,
    2,
-   17,
-   1,
    "FLOAT"
   ],
   [
-   18,
-   16,
-   0,
-   18,
-   0,
-   "CONDITIONING"
-  ],
-  [
-   19,
    17,
-   0,
-   18,
-   1,
-   "CONDITIONING"
-  ],
-  [
-   20,
    6,
    0,
    11,
@@ -2267,15 +2148,15 @@
    "MODEL"
   ],
   [
-   21,
    18,
+   16,
    0,
    11,
    1,
    "CONDITIONING"
   ],
   [
-   22,
+   19,
    10,
    0,
    11,
@@ -2283,7 +2164,7 @@
    "CONDITIONING"
   ],
   [
-   23,
+   20,
    9,
    1,
    11,
@@ -2291,7 +2172,7 @@
    "LATENT"
   ],
   [
-   24,
+   21,
    11,
    0,
    12,
@@ -2299,7 +2180,7 @@
    "LATENT"
   ],
   [
-   25,
+   22,
    8,
    0,
    12,
@@ -2307,7 +2188,7 @@
    "VAE"
   ],
   [
-   26,
+   23,
    12,
    0,
    13,
@@ -2315,290 +2196,290 @@
    "IMAGE"
   ],
   [
-   27,
+   24,
    12,
    0,
+   17,
+   0,
+   "IMAGE"
+  ],
+  [
+   25,
+   17,
+   0,
+   18,
+   0,
+   "STRING"
+  ],
+  [
+   26,
+   17,
+   1,
    19,
+   0,
+   "IMAGE"
+  ],
+  [
+   27,
+   17,
+   2,
+   20,
    0,
    "IMAGE"
   ],
   [
    28,
-   19,
-   0,
-   20,
+   17,
+   3,
+   21,
    0,
    "STRING"
   ],
   [
    29,
-   19,
-   1,
-   21,
+   12,
    0,
-   "IMAGE"
-  ],
-  [
-   30,
-   19,
-   2,
    22,
    0,
    "IMAGE"
   ],
   [
+   30,
+   17,
+   1,
+   22,
+   1,
+   "IMAGE"
+  ],
+  [
    31,
-   19,
    3,
+   0,
    23,
+   0,
+   "IMAGE"
+  ],
+  [
+   32,
+   23,
+   0,
+   24,
    0,
    "STRING"
   ],
   [
-   32,
-   12,
-   0,
-   24,
-   0,
-   "IMAGE"
-  ],
-  [
    33,
-   19,
+   23,
    1,
-   24,
-   1,
+   25,
+   0,
    "IMAGE"
   ],
   [
    34,
-   3,
-   0,
-   25,
+   23,
+   2,
+   26,
    0,
    "IMAGE"
   ],
   [
    35,
-   25,
-   0,
-   26,
+   23,
+   3,
+   27,
    0,
    "STRING"
   ],
   [
    36,
-   25,
-   1,
-   27,
+   3,
    0,
-   "IMAGE"
-  ],
-  [
-   37,
-   25,
-   2,
    28,
    0,
    "IMAGE"
   ],
   [
+   37,
+   23,
+   1,
+   28,
+   1,
+   "IMAGE"
+  ],
+  [
    38,
-   25,
-   3,
    29,
    0,
-   "STRING"
+   31,
+   0,
+   "CLIP"
   ],
   [
    39,
    3,
    0,
-   30,
-   0,
+   31,
+   1,
    "IMAGE"
   ],
   [
    40,
-   25,
-   1,
    30,
-   1,
-   "IMAGE"
-  ],
-  [
-   41,
+   0,
    31,
-   0,
-   33,
-   0,
-   "CLIP"
-  ],
-  [
-   42,
-   3,
-   0,
-   33,
-   1,
-   "IMAGE"
-  ],
-  [
-   43,
-   32,
-   0,
-   33,
    4,
    "STRING"
   ],
   [
-   44,
-   32,
+   41,
+   30,
    1,
-   33,
+   31,
    5,
    "STRING"
   ],
   [
-   45,
+   42,
+   31,
+   0,
+   32,
+   0,
+   "STRING"
+  ],
+  [
+   43,
+   32,
+   2,
    33,
    0,
+   "STRING"
+  ],
+  [
+   44,
    34,
+   1,
+   35,
    0,
+   "CLIP"
+  ],
+  [
+   45,
+   32,
+   0,
+   35,
+   1,
    "STRING"
   ],
   [
    46,
    34,
-   2,
-   35,
    0,
-   "STRING"
-  ],
-  [
-   47,
    36,
-   1,
-   37,
-   0,
-   "CLIP"
-  ],
-  [
-   48,
-   34,
-   0,
-   37,
-   1,
-   "STRING"
-  ],
-  [
-   49,
-   36,
-   0,
-   38,
    0,
    "MODEL"
   ],
   [
-   50,
+   47,
    12,
    0,
-   38,
+   36,
    1,
    "IMAGE"
   ],
   [
-   51,
-   37,
+   48,
+   35,
    0,
-   38,
+   36,
    2,
    "CONDITIONING"
   ],
   [
-   52,
+   49,
    12,
    0,
-   39,
+   37,
+   0,
+   "IMAGE"
+  ],
+  [
+   50,
+   32,
+   1,
+   37,
+   1,
+   "STRING"
+  ],
+  [
+   51,
+   36,
+   0,
+   37,
+   2,
+   "MASK"
+  ],
+  [
+   52,
+   37,
+   2,
+   38,
    0,
    "IMAGE"
   ],
   [
    53,
-   34,
-   1,
+   37,
+   3,
    39,
-   1,
-   "STRING"
-  ],
-  [
-   54,
-   38,
-   0,
-   39,
-   2,
-   "MASK"
-  ],
-  [
-   55,
-   39,
-   2,
-   40,
    0,
    "IMAGE"
   ],
   [
-   56,
-   39,
-   3,
+   54,
+   37,
+   4,
+   40,
+   0,
+   "STRING"
+  ],
+  [
+   55,
+   12,
+   0,
    41,
    0,
    "IMAGE"
   ],
   [
-   57,
-   39,
-   4,
-   42,
+   56,
+   37,
    0,
-   "STRING"
-  ],
-  [
-   58,
-   12,
-   0,
-   43,
-   0,
-   "IMAGE"
-  ],
-  [
-   59,
-   39,
-   0,
-   43,
+   41,
    1,
    "MASK"
   ],
   [
-   60,
-   39,
+   57,
+   37,
    1,
-   43,
+   41,
    2,
    "STRING"
   ],
   [
-   61,
-   43,
+   58,
+   41,
    0,
-   44,
+   42,
    0,
    "CRAFTLAB_ELEMENTS"
   ],
   [
-   62,
-   43,
+   59,
+   41,
    2,
-   45,
+   43,
    0,
    "IMAGE"
   ]

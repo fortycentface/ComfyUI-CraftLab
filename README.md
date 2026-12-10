@@ -79,7 +79,9 @@ Tracing a shaded photo directly can never get Illustrator-clean results. The red
 - **Lower**: the photo guides only the first part of the steps (where the layout forms); after that the model follows the prompt alone, so details become the prompt's style. At 0 the photo still sets the first 20% (the layout). The photo the model sees is also softened as the slider goes down, so it can't copy fine texture. Turn off `simplify_reference` to stop that.
 - **Style**: *geometric shapes (Illustrator prompt)* is the default ("Create a stark black and white graphic made entirely of solid geometric shapes with hard edges, flat fills, and strong contrast between positive and negative space."). The others are *faithful line art*, *bold stencil* and *custom*; text in `custom_prompt` is added to a preset.
 
-Under the hood this is plain ComfyUI: two `ConditioningSetTimestepRange` nodes (photo + prompt for 0 → slider, prompt only for slider → end) merged with `ConditioningCombine`. So it works with any reference-editing model. 60–80 is a good starting range.
+Each model has a **Match Reference Mix** node with no settings of its own. It takes the model's conditioning with the photo and the same prompt encoded without the photo, and gives the first to steps 0 → slider and the second to slider → end. It writes the same step-range keys as ComfyUI's own `ConditioningSetTimestepRange`, so it works with any reference-editing model. 60–80 is a good starting range.
+
+**Where's the slider?** It's `match_reference` on the **◀ MATCH REFERENCE SLIDER** node at the far left, under your photo. In ComfyUI's newer node style it can show as a number box with − / +. Drag it sideways or type a value from 0 to 100. If the node shows red as missing, ComfyUI wasn't restarted after the update. New nodes only load at server start, so restart ComfyUI completely, then reload the workflow from Templates.
 
 ## Which redraw model is best? (`craftlab_redraw_model_compare`)
 

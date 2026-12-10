@@ -1276,7 +1276,38 @@ class CraftLabMatchReference:
         return (_to_image(imgs), prompt, until, info)
 
 
+class CraftLabMatchMix:
+    """Applies the Match Reference slider to one model: the conditioning that sees the photo drives the first
+    part of sampling, the prompt-only conditioning the rest. No settings here - it follows the slider."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "photo_conditioning": ("CONDITIONING", {"tooltip": "the model's edit conditioning (with the photo)"}),
+            "prompt_conditioning": ("CONDITIONING", {"tooltip": "the same prompt encoded WITHOUT the photo"}),
+            "reference_until": ("FLOAT", {"forceInput": True,
+                                          "tooltip": "from Match Reference - drag the slider there"}),
+        }}
+
+    RETURN_TYPES = ("CONDITIONING",)
+    RETURN_NAMES = ("conditioning",)
+    FUNCTION = "run"
+    CATEGORY = CAT
+
+    @staticmethod
+    def _ranged(cond, start, end):
+        # same keys ComfyUI's own ConditioningSetTimestepRange writes
+        return [[t, {**d, "start_percent": float(start), "end_percent": float(end)}] for t, d in cond]
+
+    def run(self, photo_conditioning, prompt_conditioning, reference_until):
+        u = min(max(float(reference_until), 0.0), 1.0)
+        if u >= 0.999:  # slider at 100: a plain edit, exactly as without this node
+            return (photo_conditioning,)
+        return (self._ranged(photo_conditioning, 0.0, u) + self._ranged(prompt_conditioning, u, 1.0),)
+
+
 NODE_CLASS_MAPPINGS = {
+    "CraftLabMatchMix": CraftLabMatchMix,
     "CraftLabMatchReference": CraftLabMatchReference,
     "CraftLabCompareSheet": CraftLabCompareSheet,
     "CraftLabAgentPrompt": CraftLabAgentPrompt,
@@ -1312,6 +1343,7 @@ NODE_CLASS_MAPPINGS = {
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "CraftLabMatchReference": "CraftLab ⇄ Match Reference (slider + style)",
+    "CraftLabMatchMix": "CraftLab ⇄ Match Reference Mix (follows the slider)",
     "CraftLabCompareSheet": "CraftLab ⇄ Compare Sheet (side by side)",
     "CraftLabAgentPrompt": "CraftLab ① Agent Brief",
     "CraftLabAgentParse": "CraftLab ① Agent → Prompt & Size",
